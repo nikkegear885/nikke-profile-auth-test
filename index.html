@@ -5537,6 +5537,12 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       .filter(name=>!preservedUnusedNames.has(name))
       .forEach(name=>nextUnowned.add(name));
   }
+  // Report whether the complete ownership roster was applied, separately from detail errors.
+  p.ownership_complete_applied=canApplyFullOwnership;
+  p.auto_unowned_count=canApplyFullOwnership?nextUnowned.size:null;
+  p.new_unowned_count=canApplyFullOwnership
+    ? [...nextUnowned].filter(name=>!preservedUnownedNames.has(name)).length
+    : null;
   // 미사용 상태는 유지하되, 이번 동기화에서 실제 장비 응답을 받은 니케의 결과는 다시 초기화하지 않습니다.
   // 응답이 없는 미사용 니케에 한해서만 기존 동작대로 장비/육성 수치를 최저 상태로 초기화합니다.
   for(const name of nextUnused){
