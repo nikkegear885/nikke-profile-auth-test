@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validatePreview,PARTS} from '../private-api-preview-validator.mjs';
+function fixture(){
+ const parts=Object.fromEntries(PARTS.map(k=>[k,{tier:10,level:5,raw_option_ids:[7000815,0,7000511],overload_preview:[{line:1,id:7000815,status:'decoded',key:'atk',tier:15,percent:14.63,raw_value:1463},{line:2,id:0,status:'empty'},{line:3,id:7000511,status:'decoded',key:'ele',tier:11,percent:23.56,raw_value:2356}]}]));
+ return {ok:true,preview_only:true,apply_allowed:false,area_id:81,character_count:2,detail_count:2,roster_complete:false,ownedNames:['라피'],unresolved:[{name_code:'5189'}],updates:[{name:'라피',name_code:'5129',grade:3,core:1,skill1:10,skill2:10,burstSkill:10,parts}],diagnostics:{effect_decoder_revision:'0.1.8-overload-preview',overload_conversion_complete:true,overload_missing_slots:0,overload_unresolved_slots:0,overload_unresolved_ids:[],roster_unique_code_count:2,detail_unique_code_count:2,unknown_roster_codes:['5189'],missing_detail_codes:[],unexpected_detail_codes:[],duplicate_detail_codes:[],overload_decoded_slots:8,overload_empty_slots:16}};
+}
+test('read-only partial roster retains option positions',()=>{const p=validatePreview(fixture());assert.deepEqual(p.unresolved,['5189']);assert.equal(p.decoded,8);assert.equal(p.rows[0].parts[0].options[1].status,'empty');assert.equal(p.rows[0].parts[0].options[2].percent,23.56);});
+test('rejects missing or changed data',()=>{for(const edit of [p=>p.apply_allowed=true,p=>p.detail_count=1,p=>p.diagnostics.overload_missing_slots=1,p=>p.diagnostics.overload_decoded_slots=1,p=>p.updates[0].parts.머리.overload_preview[1].line=1,p=>p.updates[0].parts.머리.overload_preview[0].percent=12,p=>p.updates[0].parts.머리.overload_preview[0].key='def',p=>p.updates[0].name_code='5189']){const p=fixture();edit(p);assert.throws(()=>validatePreview(p));}});

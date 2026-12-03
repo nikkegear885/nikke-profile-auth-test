@@ -213,6 +213,8 @@
           '<div class="bl-direct-external-area"><label for="blExternalArea">동기화할 서버</label><select id="blExternalArea"><option value="">자동 조회 (보유 서버 확인)</option><option value="81">일본 (JP)</option><option value="82">북미 (NA)</option><option value="83">한국 (KR)</option><option value="84">글로벌</option><option value="85">동남아</option></select></div>' +
           '<p class="bl-direct-personal-note">서버 자동 확인에 실패하면 여기서 실제 플레이하는 서버를 직접 선택한 뒤 다시 시도하세요. 외부 API 조회 계정 자체가 차단된 경우에는 직접 선택해도 실패할 수 있습니다.</p>' +
           '<button type="button" class="bl-direct-preview">외부 API 조회 테스트 (저장하지 않음)</button>' +
+          '<a class="bl-direct-preview" style="box-sizing:border-box;text-align:center;text-decoration:none" href="./private-api-preview.html" target="_blank" rel="noopener noreferrer">개인 API 조회 미리보기 (테섭 전용)</a>' +
+          '<p class="bl-direct-personal-note">개인 API에서 내려받은 JSON 파일을 별도 화면에서 확인합니다. API 키 입력이나 계정 데이터 저장은 하지 않습니다.</p>' +
           '<button type="button" class="bl-direct-installfree">설치 없이 장비·스킬 동기화 (외부 API)</button>' +
           '<p class="bl-direct-personal-note">별도 설치 없이 이용합니다. 비공식 외부 API(nikke-api.pages.dev)에 공개 프로필의 openid만 전달해 보유 니케·돌파·장비·스킬을 조회합니다. 외부 서비스도 자체 로그인 인증을 사용하므로, 세션 만료나 공개 설정 제한 시 실패할 수 있습니다. 개인정보·토큰은 입력하지 마세요.</p>' +
           '<button type="button" class="bl-direct-personal">고급 대체 방식: 내 로그인으로 동기화 (스크립트 설치 필요)</button>' +
