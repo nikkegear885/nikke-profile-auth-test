@@ -32,3 +32,25 @@ test('direct private preview only accepts current popup, exact origin and nonce,
  assert.equal(acceptConnectionMessage(result,c),true);
  assert.equal(acceptConnectionMessage(result,null),false);
 });
+
+import {createLocalPlan,commitLocalPlan,restoreLocalBackup,backupDocument} from '../private-api-local-apply.mjs';
+function fakeStorage(){
+ const m=new Map();return {m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+}
+test('explicit local partial plan backs up originals, preserves unmatched and manual status, and restores only unchanged applied data',()=>{
+ const s=fakeStorage(),a='계정1',suffix=encodeURIComponent(a),rk='nikkeGearManagerV6_account_'+suffix,uk='nikke_unowned_characters_v1_'+suffix,used='nikke_unused_characters_v3_'+suffix,owned='nikke_synced_owned_characters_v1_'+suffix;
+ const rows=[{'이름':'라피','스킬2':8},{'이름':'미식별','돌파':3}];
+ s.setItem(rk,JSON.stringify(rows));s.setItem(uk,JSON.stringify(['라피','미식별']));s.setItem(used,JSON.stringify(['라피']));s.setItem(owned,JSON.stringify(['미식별']));
+ const original=s.getItem(rk),snapshot=validatePreview(fixture()),plan=createLocalPlan(s,a,snapshot);
+ assert.equal(s.getItem(rk),original);assert.equal(backupDocument(plan).entries[0][1],original);
+ assert.equal(commitLocalPlan(s,plan).updated,1);assert.deepEqual(JSON.parse(s.getItem(uk)),['미식별']);assert.deepEqual(JSON.parse(s.getItem(used)),['라피']);assert.deepEqual(JSON.parse(s.getItem(rk))[1],rows[1]);assert.deepEqual(JSON.parse(s.getItem(owned)),['미식별','라피']);
+ assert.equal(restoreLocalBackup(s,a),true);assert.equal(s.getItem(rk),original);
+ const next=createLocalPlan(s,a,snapshot);s.setItem(rk,JSON.stringify([{...rows[0],돌파:2},rows[1]]));assert.throws(()=>commitLocalPlan(s,next));
+});
+test('failed local write restores original fields, never writes unused state',()=>{
+ const s=fakeStorage(),a='계정1',suffix=encodeURIComponent(a),rk='nikkeGearManagerV6_account_'+suffix,uk='nikke_unowned_characters_v1_'+suffix;
+ s.setItem(rk,JSON.stringify([{'이름':'라피'}]));s.setItem(uk,JSON.stringify(['라피']));
+ const plan=createLocalPlan(s,a,validatePreview(fixture())),old=s.getItem(rk),set=s.setItem;
+ s.setItem=(k,v)=>{if(k===uk)throw Error('quota');set(k,v);};
+ assert.throws(()=>commitLocalPlan(s,plan));assert.equal(s.getItem(rk),old);assert.equal(s.getItem(uk),'["라피"]');
+});

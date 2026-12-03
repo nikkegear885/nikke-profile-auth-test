@@ -1,0 +1,82 @@
+// Explicit partial local import. Ordinary account storage is shared with production.
+// No API keys, network calls, global ownership clearing, or automatic writes.
+import {stageSandbox} from './private-api-sandbox.mjs?v=2';
+const ACCOUNT_NAMES='nikke_account_names_v1';
+const PREFIXES=['nikkeGearManagerV6_account_','nikke_unowned_characters_v1_','nikke_synced_owned_characters_v1_'];
+const UNUSED='nikke_unused_characters_v3_';
+const norm=x=>String(x).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const getKeys=account=>PREFIXES.map(p=>p+encodeURIComponent(account));
+const backupKey=account=>'nikke_private_local_backup_v1_'+encodeURIComponent(account);
+const names=storage=>JSON.parse(storage.getItem(ACCOUNT_NAMES)||'["계정1","계정2"]');
+function checkAccount(storage,account){
+ const a=names(storage);
+ if(typeof account!=='string'||!account||!Array.isArray(a)||a.filter(x=>x===account).length!==1)throw Error('일반 계정을 다시 선택하세요.');
+}
+function arr(raw,label,required=false){
+ if(raw===null){if(required)throw Error(label+' 저장 데이터 없음');return [];}
+ const value=JSON.parse(raw);
+ if(!Array.isArray(value))throw Error(label+' 저장 데이터 오류');
+ return value;
+}
+function write(storage,key,value){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}
+function same(storage,entries){return entries.every(([k,v])=>storage.getItem(k)===v);}
+function replaceValues(storage,expected,next){
+ if(!same(storage,expected))throw Error('계정 데이터가 변경되었습니다. 다시 계산하세요.');
+ const written=[];
+ try{
+  for(const [key,value] of next){write(storage,key,value);written.push(key);}
+  if(!same(storage,next))throw Error('저장 검증 실패');
+ }catch(e){
+  let failed=false;
+  for(const key of written.reverse()){
+   const after=next.find(x=>x[0]===key)[1],old=expected.find(x=>x[0]===key)[1];
+   try{if(storage.getItem(key)!==after){failed=true;continue;}write(storage,key,old);}catch{failed=true;}
+  }
+  if(failed||!same(storage,expected))throw Error('저장 또는 복구 실패. 다른 사이트 창을 닫고 다운로드한 백업을 보관하세요.');
+  throw Error('저장 실패. 원래 값 복구 확인 완료.');
+ }
+}
+export function createLocalPlan(storage,account,snapshot){
+ checkAccount(storage,account);
+ if(snapshot?.area!==81||!Array.isArray(snapshot.rows)||!snapshot.rows.length)throw Error('일본 서버의 직접 조회 데이터가 필요합니다.');
+ const before=getKeys(account).map(k=>[k,storage.getItem(k)]);
+ const unusedKey=UNUSED+encodeURIComponent(account);
+ const guards=[[ACCOUNT_NAMES,storage.getItem(ACCOUNT_NAMES)],[unusedKey,storage.getItem(unusedKey)]];
+ const baseline={rows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
+ const previousOwned=arr(before[2][1],'동기화 보유');
+ if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
+ const staged=stageSandbox(snapshot,baseline);
+ if(!staged.summary.updated||staged.summary.skipped.length)throw Error('도감 매칭 오류가 있어 일반 계정 반영을 중단했습니다.');
+ const nextOwned=new Map(previousOwned.map(x=>[norm(x),x]));
+ for(const n of staged.matchedNames)nextOwned.set(norm(n),n);
+ const after=[[before[0][0],JSON.stringify(staged.rows)],[before[1][0],JSON.stringify(staged.unowned)],[before[2][0],JSON.stringify([...nextOwned.values()])]];
+ return {version:1,account,createdAt:Date.now(),before,after,guards,summary:staged.summary};
+}
+export function backupDocument(plan){
+ return {version:1,account:plan.account,createdAt:new Date(plan.createdAt).toISOString(),entries:plan.before,unchanged:plan.guards};
+}
+export function commitLocalPlan(storage,plan){
+ checkAccount(storage,plan.account);
+ if(!Number.isSafeInteger(plan.createdAt)||Date.now()-plan.createdAt>600000||Date.now()<plan.createdAt)throw Error('반영 계획이 만료되었습니다. 다시 계산하세요.');
+ if(!same(storage,[...plan.before,...plan.guards]))throw Error('계정 데이터가 변경되었습니다. 다시 계산하세요.');
+ const key=backupKey(plan.account);
+ // Durable rollback copy must exist before touching account keys. Fail closed on quota error.
+ const backup=JSON.stringify({version:1,account:plan.account,before:plan.before,after:plan.after,guards:plan.guards,createdAt:plan.createdAt});
+ storage.setItem(key,backup);
+ if(storage.getItem(key)!==backup)throw Error('원본 백업 저장 확인 실패');
+ if(!same(storage,plan.guards))throw Error('계정 상태가 변경되었습니다. 다시 계산하세요.');
+ replaceValues(storage,plan.before,plan.after);
+ return plan.summary;
+}
+export function restoreLocalBackup(storage,account){
+ checkAccount(storage,account);
+ const raw=storage.getItem(backupKey(account));
+ if(!raw)throw Error('복구용 백업이 없습니다.');
+ const b=JSON.parse(raw),keys=getKeys(account);
+ const valid=entries=>Array.isArray(entries)&&entries.length===keys.length&&entries.every((entry,i)=>Array.isArray(entry)&&entry.length===2&&entry[0]===keys[i]&&(entry[1]===null||typeof entry[1]==='string'));
+ if(b.version!==1||b.account!==account||!valid(b.before)||!valid(b.after))throw Error('백업 형식 오류');
+ if(!Array.isArray(b.guards)||b.guards.length!==2||b.guards[0][0]!==ACCOUNT_NAMES||b.guards[1][0]!==UNUSED+encodeURIComponent(account)||!same(storage,b.guards))throw Error('반영 이후 계정 설정이 변경되었습니다. 자동 복구하지 않습니다.');
+ if(!same(storage,b.after))throw Error('반영 이후 다른 기록이 변경되었습니다. 자동 복구하지 않습니다.');
+ replaceValues(storage,b.after,b.before);
+ return true;
+}

@@ -21,7 +21,7 @@ export function stageSandbox(snapshot,baseline){
  }
  let updated=0,changed=0,preserved=0;
  const skipped=[];
- const matched=new Set();
+ const matched=new Set(),matchedNames=[];
  for(const u of snapshot.rows){
    const k=norm(canonical(u.name,u.code));
    if(!k||ambiguous.has(k)||!lookup.has(k)){skipped.push(u.name);continue;}
@@ -51,10 +51,11 @@ export function stageSandbox(snapshot,baseline){
    for(const name of TOTALS)set(name+'(%)',totals[name]/100);
    set('__nikkeSyncedOwned',true);
    for(const name of unowned)if(norm(name)===norm(row['이름']))unowned.delete(name);
+   matchedNames.push(row['이름']);
    updated++;
  }
  // No global reset, even when the roster claims complete. This is a partial-only sandbox.
- return {rows,unused,unowned:[...unowned],summary:{updated,changed,preserved,skipped,unresolved:[...snapshot.unresolved],untouched:rows.length-updated}};
+ return {rows,unused,unowned:[...unowned],matchedNames,summary:{updated,changed,preserved,skipped,unresolved:[...snapshot.unresolved],untouched:rows.length-updated}};
 }
 export function readBaseline(storage,account,snapshot){
  if(account==='__fresh__'){
