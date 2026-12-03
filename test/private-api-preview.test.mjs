@@ -18,3 +18,17 @@ test('sandbox updates identified rows only and retains missing values, unowned a
  assert.equal(JSON.stringify(baseline),before);assert.equal(result.rows[0]['스킬2'],8);assert.equal(result.rows[0]['머리_기업장비'],'TETRA');assert.equal(result.rows[0]['머리_옵2'],null);assert.equal(result.rows[0]['공증(%)'],58.52);assert.deepEqual(result.rows[1],baseline.rows[1]);assert.deepEqual(result.unused,['라피']);assert.deepEqual(result.unowned,['미식별']);assert.equal(result.summary.updated,1);
  const writes=[];saveSandbox({setItem(k,v){writes.push(k);}},result,'test');assert.deepEqual(writes,[SANDBOX_KEY]);
 });
+
+import {acceptConnectionMessage,WORKER_ORIGIN} from '../private-api-connection.mjs';
+test('direct private preview only accepts current popup, exact origin and nonce, after handshake',()=>{
+ const popup={},other={};const c={popup,nonce:'abc',ready:false};
+ const event={origin:WORKER_ORIGIN,source:popup,data:{type:'NIKKE_PRIVATE_CONNECT_READY',nonce:'abc'}};
+ assert.equal(acceptConnectionMessage(event,c),true);
+ assert.equal(acceptConnectionMessage({...event,origin:'https://example.com'},c),false);
+ assert.equal(acceptConnectionMessage({...event,source:other},c),false);
+ assert.equal(acceptConnectionMessage({...event,data:{...event.data,nonce:'wrong'}},c),false);
+ const result={...event,data:{type:'NIKKE_PRIVATE_CONNECT_RESULT',nonce:'abc',payload:{}}};
+ assert.equal(acceptConnectionMessage(result,c),false);c.ready=true;
+ assert.equal(acceptConnectionMessage(result,c),true);
+ assert.equal(acceptConnectionMessage(result,null),false);
+});
