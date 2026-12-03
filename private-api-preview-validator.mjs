@@ -38,7 +38,7 @@ export function validatePreview(p){
    const options=g.overload_preview.map((v,k)=>validateOption(v,g.raw_option_ids[k],k+1));
    options.forEach(o=>o.status==='decoded'?decoded++:empty++);
    const numberOrNull=(v,min,max)=>integer(v,min,max)?v:null;
-   return {part,tier:numberOrNull(g.tier,0,100),level:numberOrNull(g.level,0,100),options};
+   return {part,tier:numberOrNull(g.tier,0,10),level:numberOrNull(g.level,0,5),corporation:['ELYSION','MISSILIS','TETRA','PILGRIM','ABNORMAL'].includes(g.corporation_type)?g.corporation_type:null,options};
   });
   const n=(v,min,max)=>integer(v,min,max)?v:null;
   return {name:u.name,code:u.name_code,grade:n(u.grade,0,3),core:n(u.core,0,7),skills:[n(u.skill1,0,10),n(u.skill2,0,10),n(u.burstSkill,0,10)],parts};

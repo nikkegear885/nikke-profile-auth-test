@@ -7,3 +7,14 @@ function fixture(){
 }
 test('read-only partial roster retains option positions',()=>{const p=validatePreview(fixture());assert.deepEqual(p.unresolved,['5189']);assert.equal(p.decoded,8);assert.equal(p.rows[0].parts[0].options[1].status,'empty');assert.equal(p.rows[0].parts[0].options[2].percent,23.56);});
 test('rejects missing or changed data',()=>{for(const edit of [p=>p.apply_allowed=true,p=>p.detail_count=1,p=>p.diagnostics.overload_missing_slots=1,p=>p.diagnostics.overload_decoded_slots=1,p=>p.updates[0].parts.머리.overload_preview[1].line=1,p=>p.updates[0].parts.머리.overload_preview[0].percent=12,p=>p.updates[0].parts.머리.overload_preview[0].key='def',p=>p.updates[0].name_code='5189']){const p=fixture();edit(p);assert.throws(()=>validatePreview(p));}});
+
+import {stageSandbox,saveSandbox,SANDBOX_KEY} from '../private-api-sandbox.mjs';
+test('sandbox updates identified rows only and retains missing values, unowned and unused flags',()=>{
+ const snapshot=validatePreview(fixture());
+ snapshot.rows[0].skills[1]=null;
+ const baseline={rows:[{'이름':'라피','스킬2':8,'머리_기업장비':'TETRA','머리_옵2':'방어','머리_옵2값':4.77},{'이름':'미식별','돌파':3,'스킬1':9}],unused:['라피'],unowned:['라피','미식별']};
+ const before=JSON.stringify(baseline);
+ const result=stageSandbox(snapshot,baseline);
+ assert.equal(JSON.stringify(baseline),before);assert.equal(result.rows[0]['스킬2'],8);assert.equal(result.rows[0]['머리_기업장비'],'TETRA');assert.equal(result.rows[0]['머리_옵2'],null);assert.equal(result.rows[0]['공증(%)'],58.52);assert.deepEqual(result.rows[1],baseline.rows[1]);assert.deepEqual(result.unused,['라피']);assert.deepEqual(result.unowned,['미식별']);assert.equal(result.summary.updated,1);
+ const writes=[];saveSandbox({setItem(k,v){writes.push(k);}},result,'test');assert.deepEqual(writes,[SANDBOX_KEY]);
+});
