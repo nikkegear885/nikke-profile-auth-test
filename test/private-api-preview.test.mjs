@@ -54,3 +54,17 @@ test('failed local write restores original fields, never writes unused state',()
  s.setItem=(k,v)=>{if(k===uk)throw Error('quota');set(k,v);};
  assert.throws(()=>commitLocalPlan(s,plan));assert.equal(s.getItem(rk),old);assert.equal(s.getItem(uk),'["라피"]');
 });
+
+import {readFileSync} from 'node:fs';
+test('test-site uses only the private sync path; legacy network paths are disabled',()=>{
+ const main=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const levels=readFileSync(new URL('../account-level-sync.js',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../private-api-preview.html',import.meta.url),'utf8');
+ const ui=readFileSync(new URL('../private-api-preview-ui.mjs',import.meta.url),'utf8');
+ assert.ok(main.includes("location.href='./private-api-preview.html'"));
+ for(const marker of ['src="scriptless-sync.js','src="profile-import-button.js','id="blsyncModal"','function startBlablalinkSync','__NIKKE_GM_APPLY_SYNC__','NIKKE_GM_BL_TEST_SYNC_RESULT'])assert.ok(!main.includes(marker),marker);
+ assert.ok(!levels.includes('fetch('));assert.ok(!levels.includes('__NIKKE_GM_SYNC_LEVELS__'));
+ for(const marker of ['id="file"','id="sandbox"','id="saveSandbox"'])assert.ok(!page.includes(marker),marker);
+ assert.ok(page.includes('id="connect"'));assert.ok(page.includes('id="downloadBackup"'));assert.ok(page.includes('id="restoreLocal"'));
+ for(const marker of ["$('file')","$('sandbox')","openSandbox()"])assert.ok(!ui.includes(marker),marker);
+});
