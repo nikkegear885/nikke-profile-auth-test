@@ -10,4 +10,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check syncro-calculator.js && node --check account-level-sync.js && node --check profile-sync-ui-v1569.mjs && node --check profile-sync-modal-v1580.mjs && node --check private-api-ownership-v1572.mjs && node --check private-api-local-apply.mjs && node --test test/private-api-preview.test.mjs
+      - run: node --check syncro-calculator.js && node --check account-level-sync.js && node --check profile-sync-ui-v1569.mjs && node --check profile-sync-modal-v1582.mjs && node --check private-api-ownership-v1572.mjs && node --check private-api-local-apply.mjs && node --test test/private-api-preview.test.mjs
