@@ -1,5 +1,5 @@
 import {CODE_NAMES} from './private-api-ownership-catalog-v1572.mjs?v=1580';
-import {createLocalPlan} from './private-api-local-apply.mjs?v=5';
+import {createLocalPlan} from './private-api-local-apply.mjs?v=1580';
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const canonical=(name,corp)=>name==='사쿠라 (SR)'||name==='사쿠라 스즈하라'||(name==='사쿠라'&&corp==='어브노멀')?'스즈하라 사쿠라':name;
 const nameKey=(name,corp)=>norm(canonical(name,corp));
