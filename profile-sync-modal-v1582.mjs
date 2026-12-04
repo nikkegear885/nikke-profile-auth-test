@@ -109,6 +109,8 @@ function injectStyle(){
     ].join('');
 
  style.textContent += '.bl-direct-modal [hidden]{display:none!important}.bl-direct-status{white-space:pre-line;overflow-wrap:anywhere}.bl-direct-note details{margin-top:6px}.bl-direct-note summary{cursor:pointer}.bl-direct-modal .bl-direct-footer{gap:8px}.bl-direct-admin{font-size:10px;opacity:.8}.bl-direct-account:disabled{opacity:.5}';
+ // Small screens: prevent header links and account names from imposing a desktop minimum width.
+ style.textContent += '.bl-direct-backdrop{box-sizing:border-box}.bl-direct-modal{box-sizing:border-box;min-width:0;max-width:100%}.bl-direct-modal *{box-sizing:border-box}.bl-direct-head>div{min-width:0}.bl-direct-account{min-width:0;overflow-wrap:anywhere}.bl-direct-note a{overflow-wrap:anywhere}.bl-direct-input,.bl-direct-region-select{min-width:0;max-width:100%}@media(max-width:480px){.bl-direct-backdrop{padding:10px}.bl-direct-modal{width:100%;max-height:calc(100dvh - 20px)}.bl-direct-head{flex-wrap:wrap;gap:6px;padding:12px}.bl-direct-head>div:first-child{flex:1 1 100%}.bl-direct-head>div:last-child{flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap}.bl-direct-help-link{white-space:normal}.bl-direct-body{padding:12px}.bl-direct-close{flex:none}.bl-direct-actions>*{min-width:0}.bl-direct-accounts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}';
  document.head.appendChild(style);
 }
 function setBusy(value){busy=value;for(const id of ['blDirectUrl','blDirectRegionSelect','blStart','blCheck','blDirectClose','blDirectDismiss','blRestore'])$(id).disabled=value;overlay.querySelectorAll('.bl-direct-account').forEach(x=>x.disabled=value);}
