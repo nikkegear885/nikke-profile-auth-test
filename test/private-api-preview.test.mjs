@@ -61,7 +61,7 @@ test('test-site uses only the private sync path; legacy network paths are disabl
  const levels=readFileSync(new URL('../account-level-sync.js',import.meta.url),'utf8');
  const page=readFileSync(new URL('../profile-sync-v1569.html',import.meta.url),'utf8');
  const ui=readFileSync(new URL('../profile-sync-ui-v1569.mjs',import.meta.url),'utf8');
- assert.ok(main.includes("location.href='./profile-sync-v1569.html'"));
+ assert.ok(main.includes('onclick="window.openPrivateSyncModal()"'));assert.ok(main.includes('src="profile-sync-modal-v1570.mjs"'));
  for(const marker of ['src="scriptless-sync.js','src="profile-import-button.js','id="blsyncModal"','function startBlablalinkSync','__NIKKE_GM_APPLY_SYNC__','NIKKE_GM_BL_TEST_SYNC_RESULT'])assert.ok(!main.includes(marker),marker);
  assert.ok(!levels.includes('fetch('));assert.ok(!levels.includes('__NIKKE_GM_SYNC_LEVELS__'));
  for(const marker of ['id="file"','id="sandbox"','id="saveSandbox"'])assert.ok(!page.includes(marker),marker);
@@ -82,3 +82,5 @@ test('new versioned public sync page is default; old path redirects',()=>{
  const page=readFileSync(new URL('../profile-sync-v1569.html',import.meta.url),'utf8');
  assert.ok(old.includes('profile-sync-v1569.html'));assert.ok(page.includes('id="profileURL"'));assert.ok(page.includes('id="publicConnect"'));assert.ok(page.includes('profile-sync-ui-v1569.mjs'));assert.ok(page.indexOf('id="publicConnect"')<page.indexOf('id="connect"'));
 });
+
+test('main sync opens native modal using same verified public route and backup-protected apply',()=>{const main=readFileSync(new URL('../index.html',import.meta.url),'utf8');const modal=readFileSync(new URL('../profile-sync-modal-v1570.mjs',import.meta.url),'utf8');assert.ok(main.includes('window.__NIKKE_TEST_SYNC_REFRESH__'));assert.ok(modal.includes('window.openPrivateSyncModal='));for(const marker of ["'/public-sync-preview'","validatePreview(payload)","createLocalPlan(localStorage,account","commitLocalPlan(localStorage,plan)","restoreLocalBackup(localStorage,target)","blBackupOk","blTabsOk","bl-direct-modal"])assert.ok(modal.includes(marker),marker);assert.ok(!modal.includes('location.href='));assert.ok(!modal.includes('nikke-api.pages.dev'));});
