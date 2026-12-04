@@ -238,6 +238,8 @@ function isOverspecPediaName(name){
   return OVERSPEC_PEDIA_NAMES.has(normalizePediaName(name));
 }
 const LIMITED_PEDIA_NAMES = new Set([
+  "브래디 : 산타 슈톨렌",
+  "키리 : 블라인드 루돌프",
   "2B",
   "신데렐라 : 크리스탈 웨이브",
   "길로틴 : 윈터 슬레이어",
@@ -278,6 +280,7 @@ const LIMITED_PEDIA_NAMES = new Set([
 ].map(normalizePediaName));
 
 const DISTRIBUTION_PEDIA_NAMES = new Set([
+  "라푼젤 : 생츄어리",
   "앵커",
   "네베",
   "차임",
@@ -424,7 +427,7 @@ async function loadPediaFilterMeta(){
     const raw=(Number.isFinite(id)&&byId.get(id))||byName.get(normalizePediaName(name))||{};
     const burst=String(raw?.['버스트']??'').replace(/[^0-9]/g,'')||String(skill?.b??'').replace(/[^0-9]/g,'');
     const company=isOverspecPediaName(name)?'필그림':String(raw?.['기업']??skill?.co??'').trim();
-    pediaFilterMeta.set(name,item.apiMeta||{company,className:String(raw?.['클래스']??skill?.c??'').trim(),weapon:String(raw?.['무기']??'').trim(),element:String(raw?.['속성']??skill?.e??'').trim(),rarity:String(skill?.r??'').trim().toUpperCase(),burst});
+    pediaFilterMeta.set(name,item.apiMeta||{company,className:String(raw?.['클래스']??skill?.c??'').trim(),weapon:String(raw?.['무기']??'').trim(),element:String(raw?.['속성']??skill?.e??'').trim(),rarity:String(skill?.r??raw?.['희귀도']??'').trim().toUpperCase(),burst});
   });
   return pediaFilterMeta;
 }
