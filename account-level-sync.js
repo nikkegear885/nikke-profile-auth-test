@@ -1,4 +1,4 @@
-/* Test site: read existing saved calculator levels only. No external API requests. */
+/* Test site: read account-scoped levels saved by the own public API sync. No external API requests. */
 (function(){
   'use strict';
   const PREFIX='nikke_gm_calculator_levels_v1_';
@@ -42,6 +42,7 @@
       baseline:read(name)
     },location.origin);
   }
+  window.__NIKKE_TEST_LEVELS_REFRESH__=name=>{if(name===currentAccount())send(name);};
   function replyMySynchro(name,message){
     if(currentAccount()!==name)return;
     const frame=document.getElementById('syncroIframe');
@@ -64,7 +65,7 @@
     if(event.data?.type!=='nikke-gm-request-my-synchro')return;
     const name=currentAccount();
     const cached=read(name);
-    if(num(cached?.synchroLevel,1200)!==null&&num(cached?.outpostLevel,800)!==null){
+    if(num(cached?.synchroLevel,1200)!==null||num(cached?.outpostLevel,800)!==null){
       replyMySynchro(name);
       return;
     }

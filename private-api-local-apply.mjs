@@ -62,6 +62,33 @@ export function createLocalPlan(storage,account,snapshot,publicSource=null){
  const after=[[before[0][0],JSON.stringify(staged.rows)],[before[1][0],JSON.stringify(staged.unowned)],[before[2][0],JSON.stringify([...nextOwned.values()])]];
  return {version:1,account,createdAt:Date.now(),before,after,guards,summary:staged.summary};
 }
+// Extend the exact account transaction with profile linkage and optional calculator levels.
+// No calculator targets, resources, manual entries or campaign fields are modified.
+export function extendPlanWithLevels(storage,plan,source,rawLevels){
+ const suffix=encodeURIComponent(plan.account),linkedKey='nikke_bl_profile_url_'+suffix,metaKey='nikkeBlSyncMeta_'+suffix,levelKey='nikke_gm_calculator_levels_v1_'+suffix;
+ if(!source||![81,82,83,84,85].includes(source.area)||!plan.guards.some(([k])=>k===linkedKey)||!plan.guards.some(([k])=>k===metaKey))throw Error('프로필 연결 정보가 불완전합니다.');
+ const oldLink=plan.guards.find(([k])=>k===linkedKey)[1],oldMeta=plan.guards.find(([k])=>k===metaKey)[1],oldLevel=storage.getItem(levelKey);
+ const u=new URL(source.url),id=u.searchParams.get('openid');
+ if(u.origin!=='https://www.blablalink.com'||u.pathname!=='/user'||!id||!/^29080-\d{5,30}$/.test(atob(id.replace(/-/g,'+').replace(/_/g,'/'))))throw Error('프로필 주소 오류');
+ const integer=(v,max)=>Number.isSafeInteger(v)&&v>=1&&v<=max?v:null;
+ const received=rawLevels?.area_id===source.area&&rawLevels.status==='available';
+ const synchro=received?integer(rawLevels.synchro_level,1200):null,outpost=received?integer(rawLevels.outpost_battle_level,800):null;
+ let prev=null,meta={};
+ try{prev=JSON.parse(oldLevel||'null');}catch{}
+ try{const m=JSON.parse(oldMeta||'null');if(m&&typeof m==='object'&&!Array.isArray(m))meta=m;}catch{}
+ const sameProfile=prev?.account===plan.account&&Number(prev.areaId)===source.area&&prev.profileId===id;
+ const now=new Date().toISOString();
+ const nextMeta={...meta,at:now,account:plan.account,areaId:source.area,matched:plan.summary.updated,changed:plan.summary.changed,workerVersion:'own-public-api',partialIdentification:!plan.summary.ownership_complete_applied,unresolvedCharacterCount:plan.summary.unresolved?.length||0};
+ let nextLevel=oldLevel;
+ if(synchro!==null||outpost!==null){
+  nextLevel=JSON.stringify({account:plan.account,areaId:source.area,profileId:id,synchroLevel:synchro??(sameProfile?integer(prev.synchroLevel,1200):null),outpostLevel:outpost??(sameProfile?integer(prev.outpostLevel,800):null),syncedAt:now});
+ }
+ plan.before.push([linkedKey,oldLink],[metaKey,oldMeta],[levelKey,oldLevel]);
+ plan.after.push([linkedKey,source.url],[metaKey,JSON.stringify(nextMeta)],[levelKey,nextLevel]);
+ plan.guards=plan.guards.filter(([k])=>k!==linkedKey&&k!==metaKey);
+ plan.summary.levels={synchro,outpost,status:synchro!==null||outpost!==null?'available':rawLevels?.area_id===source.area&&rawLevels.status==='private'?'private':'unavailable'};
+ return plan;
+}
 export function backupDocument(plan){
  return {version:1,account:plan.account,createdAt:new Date(plan.createdAt).toISOString(),entries:plan.before,unchanged:plan.guards};
 }
@@ -83,9 +110,10 @@ export function restoreLocalBackup(storage,account){
  const raw=storage.getItem(backupKey(account));
  if(!raw)throw Error('복구용 백업이 없습니다.');
  const b=JSON.parse(raw),keys=getKeys(account);
+ if(b.before?.length===6){const suffix=encodeURIComponent(account);keys.push('nikke_bl_profile_url_'+suffix,'nikkeBlSyncMeta_'+suffix,'nikke_gm_calculator_levels_v1_'+suffix);}
  const valid=entries=>Array.isArray(entries)&&entries.length===keys.length&&entries.every((entry,i)=>Array.isArray(entry)&&entry.length===2&&entry[0]===keys[i]&&(entry[1]===null||typeof entry[1]==='string'));
  if(b.version!==1||b.account!==account||!valid(b.before)||!valid(b.after))throw Error('백업 형식 오류');
- if(!Array.isArray(b.guards)||![2,4].includes(b.guards.length)||b.guards[0][0]!==ACCOUNT_NAMES||b.guards[1][0]!==UNUSED+encodeURIComponent(account)||(b.guards.length===4&&(b.guards[2][0]!=='nikke_bl_profile_url_'+encodeURIComponent(account)||b.guards[3][0]!=='nikkeBlSyncMeta_'+encodeURIComponent(account)))||!same(storage,b.guards))throw Error('반영 이후 계정 설정이 변경되었습니다. 자동 복구하지 않습니다.');
+ if(!Array.isArray(b.guards)||!(keys.length===6?b.guards.length===2:[2,4].includes(b.guards.length))||b.guards[0][0]!==ACCOUNT_NAMES||b.guards[1][0]!==UNUSED+encodeURIComponent(account)||(b.guards.length===4&&(b.guards[2][0]!=='nikke_bl_profile_url_'+encodeURIComponent(account)||b.guards[3][0]!=='nikkeBlSyncMeta_'+encodeURIComponent(account)))||!same(storage,b.guards))throw Error('반영 이후 계정 설정이 변경되었습니다. 자동 복구하지 않습니다.');
  if(!same(storage,b.after))throw Error('반영 이후 다른 기록이 변경되었습니다. 자동 복구하지 않습니다.');
  replaceValues(storage,b.after,b.before);
  return true;
