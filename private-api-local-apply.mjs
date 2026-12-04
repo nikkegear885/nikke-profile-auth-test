@@ -78,7 +78,7 @@ export function createLocalPlan(storage,account,snapshot,publicSource=null,fresh
  }
  // A fresh secondary account may not have a storage key until first use.
  // Only an explicit catalog baseline may initialize an absent key; malformed existing data must fail.
- const baseline={rows:before[0][1]===null&&publicSource&&Array.isArray(freshRows)&&freshRows.length?freshRows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
+ const baseline={rows:before[0][1]===null&&publicSource&&Array.isArray(freshRows)&&freshRows.length?resetPlayerRows(freshRows):arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
  let previousOwned=arr(before[2][1],'동기화 보유');
  if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
  if(replacing){baseline.rows=resetPlayerRows(baseline.rows);baseline.unowned=[];previousOwned=[];}
