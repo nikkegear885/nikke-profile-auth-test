@@ -100,5 +100,19 @@ try{
  const afterRelink=await snapshot(a);
  for(const p of prefixes.slice(0,7))assert.equal(afterRelink[p],beforeRelink[p],p);
  assert.ok(requests>=6);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
+ // Exercise the real modal in a narrow touch-style viewport, without external requests.
+ await page.setViewportSize({width:360,height:640});
+ expectedProfile=profile;await open(a);
+ const modal=page.locator('.bl-direct-modal');
+ assert.ok(await modal.isVisible());
+ const box=await modal.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=361,'mobile dialog extends past viewport');
+ assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile dialog has horizontal overflow');
+ await page.locator('#blCheck').click();await status('조회 확인 완료');
+ assert.equal(await modal.isVisible(),true);
+ const same=await snapshot(a);
+ await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
+ await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
+ assert.equal((await snapshot(a))[prefixes[4]],same[prefixes[4]]);
+ console.log('Mobile narrow viewport sync and read-only check passed.');
  await context.close();
 }finally{await browser?.close();server.kill();}
