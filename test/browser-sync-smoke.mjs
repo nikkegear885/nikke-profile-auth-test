@@ -54,17 +54,17 @@ try{
  const first=await snapshot(a);
  await open(a);await page.locator('#blCheck').click();await status('조회 확인 완료');
  await status('싱크로 703 / 전초기지 747');await status('오버로드 옵션 8개 확인');
- assert.deepEqual(await snapshot(a),first,'read-only check changed account storage');
+ assert.deepEqual(await snapshot(a),first,'read-only check changed account storage');assert.equal(await page.locator('.bl-direct-backdrop').isVisible(),true);
  scenario='private';await page.locator('#blStart').click();await status('비공개');
- assert.deepEqual(await snapshot(a),first,'private response changed account storage');
+ assert.deepEqual(await snapshot(a),first,'private response changed account storage');assert.equal(await page.locator('.bl-direct-backdrop').isVisible(),true);
  scenario='incomplete';await page.locator('#blStart').click();await status('캐릭터 조회 결과 불완전');
- assert.deepEqual(await snapshot(a),first,'incomplete response changed account storage');
+ assert.deepEqual(await snapshot(a),first,'incomplete response changed account storage');assert.equal(await page.locator('.bl-direct-backdrop').isVisible(),true);
  scenario='success';await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
  const applied=await snapshot(a),r=(await rows(a)).find(row=>row['이름']==='라피');
  assert.equal(r.__nikkeSyncedOwned,true);assert.equal(r['스킬1'],10);assert.equal(r['머리_옵1값'],14.63);
  assert.ok(JSON.parse(applied[prefixes[1]]).includes('아니스'));assert.equal(JSON.parse(applied[prefixes[6]]).synchroLevel,703);
  assert.ok(applied[prefixes[7]]);
- await close();
+ await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
  await nav('skillStatus');
  await page.waitForFunction(()=>document.querySelector('#skillStatusBody')?.textContent.includes('라피'));
  await nav('syncro');
@@ -79,24 +79,26 @@ try{
  await open(b);await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
  assert.equal((await rows(b)).find(row=>row['이름']==='라피').__nikkeSyncedOwned,true);
  assert.deepEqual(await snapshot(a),applied,'secondary sync modified first account');
+ await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});await open(b);
  if(!await page.locator('.bl-direct-note details').evaluate(el=>el.open))await page.locator('.bl-direct-note details summary').click();
  page.once('dialog',d=>d.accept());
  await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
  const restored=await snapshot(b);
  for(const p of prefixes.slice(0,7))assert.equal(restored[p],second[p],p);
  await close();
- // Relink an already populated slot, including cancellation and rollback.
+ // Relink an already populated slot, without confirmation, then rollback.
  expectedProfile='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-987654321'));
  await open(a);await page.locator('#blDirectUrl').fill(expectedProfile);
  const beforeRelink=await snapshot(a);
- page.once('dialog',d=>d.dismiss());await page.locator('#blStart').click();await status('프로필 변경을 취소했습니다');
- assert.deepEqual(await snapshot(a),beforeRelink);
- page.once('dialog',d=>d.accept());await page.locator('#blStart').click();await status('프로필 변경 완료');
+ let dialogs=0;const unexpected=d=>{dialogs++;d.dismiss();};page.on('dialog',unexpected);
+ await page.locator('#blStart').click();await status('프로필 변경 완료');await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
+ page.off('dialog',unexpected);assert.equal(dialogs,0,'profile relink must not prompt');
  assert.equal((await snapshot(a))[prefixes[4]],expectedProfile);
+ await open(a);
  if(!await page.locator('.bl-direct-note details').evaluate(el=>el.open))await page.locator('.bl-direct-note details summary').click();
  page.once('dialog',d=>d.accept());await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
  const afterRelink=await snapshot(a);
  for(const p of prefixes.slice(0,7))assert.equal(afterRelink[p],beforeRelink[p],p);
- assert.ok(requests>=7);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
+ assert.ok(requests>=6);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
  await context.close();
 }finally{await browser?.close();server.kill();}
