@@ -53,6 +53,7 @@ try{
  };
  const first=await snapshot(a);
  await open(a);await page.locator('#blCheck').click();await status('조회 확인 완료');
+ await status('싱크로 703 / 전초기지 747');await status('오버로드 옵션 8개 확인');
  assert.deepEqual(await snapshot(a),first,'read-only check changed account storage');
  scenario='private';await page.locator('#blStart').click();await status('비공개');
  assert.deepEqual(await snapshot(a),first,'private response changed account storage');
