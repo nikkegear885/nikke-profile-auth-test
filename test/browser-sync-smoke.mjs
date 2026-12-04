@@ -79,7 +79,7 @@ try{
  await open(b);await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
  assert.equal((await rows(b)).find(row=>row['이름']==='라피').__nikkeSyncedOwned,true);
  assert.deepEqual(await snapshot(a),applied,'secondary sync modified first account');
- await page.locator('.bl-direct-note details summary').click();
+ if(!await page.locator('.bl-direct-note details').evaluate(el=>el.open))await page.locator('.bl-direct-note details summary').click();
  page.once('dialog',d=>d.accept());
  await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
  const restored=await snapshot(b);
@@ -93,7 +93,7 @@ try{
  assert.deepEqual(await snapshot(a),beforeRelink);
  page.once('dialog',d=>d.accept());await page.locator('#blStart').click();await status('프로필 변경 완료');
  assert.equal((await snapshot(a))[prefixes[4]],expectedProfile);
- await page.locator('.bl-direct-note details summary').click();
+ if(!await page.locator('.bl-direct-note details').evaluate(el=>el.open))await page.locator('.bl-direct-note details summary').click();
  page.once('dialog',d=>d.accept());await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
  const afterRelink=await snapshot(a);
  for(const p of prefixes.slice(0,7))assert.equal(afterRelink[p],beforeRelink[p],p);
