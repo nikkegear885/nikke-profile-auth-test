@@ -16,7 +16,7 @@ const begin=test.indexOf('window.__NIKKE_TEST_SYNC_ACCOUNTS__='),end=test.indexO
 if(begin<0||end<=begin)throw Error('Missing tested sync hooks');
 const hooks=test.slice(begin,end).trim();
 let index=original;
-index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.585'");
+index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.587'");
 index=once(index,'onclick="openBlablalinkSyncGuide()"','onclick="window.openPrivateSyncModal()"');
 index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1582.mjs"></script>');
 index=once(index,'function openExcludeCharacterModal(){',hooks+'\n\nfunction openExcludeCharacterModal(){');
@@ -24,6 +24,7 @@ index=once(index,'syncro-calculator.html?v=1546','syncro-calculator.html?v=1581'
 const newRows=test.slice(test.indexOf('const NIKKE_NEW_ROSTER_META=['),test.indexOf("  {이름:'마리안 : 퀸'",test.indexOf('const NIKKE_NEW_ROSTER_META=['))).split('\n').slice(1).join('\n');
 if(!newRows.includes('브래디 : 산타 슈톨렌')||!newRows.includes('스카이')||!newRows.includes('키리 : 블라인드 루돌프'))throw Error('New roster metadata missing');
 index=once(index,'const NIKKE_NEW_ROSTER_META=[','const NIKKE_NEW_ROSTER_META=[\n'+newRows.trimEnd()+'\n');
+for(const name of ['마리안 : 퀸','라푼젤 : 생츄어리','홍련 : 신살'])index=once(index,"  {이름:'"+name+"',기업:","  {이름:'"+name+"',희귀도:'SSR',기업:");
 index=index.replace(/nikke-pedia-master\.json\?v=\d+/g,'nikke-pedia-master.json?v=1581');
 // Preserve production-specific scripts, only refresh the public catalog cache key.
 for(const [p,old] of [['pedia.js','1058'],['skill-status.js','1.16']]){
@@ -35,7 +36,18 @@ const pedia=read(dest,'pedia.js'),testPedia=read(source,'pedia.js');
 const startSkill='    const apiItem=pediaItems.find(item=>item.apiId',endSkill='    const skills=detail?.details?.skills;';
 const ps=pedia.indexOf(startSkill),pe=pedia.indexOf(endSkill,ps),ts=testPedia.indexOf(startSkill),te=testPedia.indexOf(endSkill,ts);
 if(ps<0||pe<=ps||ts<0||te<=ts)throw Error('Pedia fallback markers missing');
-write('pedia.js',pedia.slice(0,ps)+testPedia.slice(ts,te)+pedia.slice(pe));
+let revisedPedia=pedia.slice(0,ps)+testPedia.slice(ts,te)+pedia.slice(pe);
+revisedPedia=once(revisedPedia,'const LIMITED_PEDIA_NAMES = new Set([','const LIMITED_PEDIA_NAMES = new Set([\n  "브래디 : 산타 슈톨렌",\n  "키리 : 블라인드 루돌프",');
+revisedPedia=once(revisedPedia,'const DISTRIBUTION_PEDIA_NAMES = new Set([','const DISTRIBUTION_PEDIA_NAMES = new Set([\n  "라푼젤 : 생츄어리",');
+revisedPedia=once(revisedPedia,"rarity:String(skill?.r??'').trim().toUpperCase()","rarity:String(skill?.r??raw?.['희귀도']??'').trim().toUpperCase()");
+write('pedia.js',revisedPedia);
+let wishlist=read(dest,'wishlist.js');
+wishlist=once(wishlist,'  const WISHLIST_EXCLUDED_NAMES = new Set([','  const WISHLIST_EXCLUDED_NAMES = new Set([\n    "브래디 : 산타 슈톨렌",\n    "키리 : 블라인드 루돌프",\n    "라푼젤 : 생츄어리",');
+const rarityMarker="        if(!map.size) throw new Error('등급 데이터가 비어 있습니다.');";
+const testWishlist=read(source,'wishlist.js'),rs=testWishlist.indexOf(rarityMarker),re=testWishlist.indexOf('        nikkeRarityMap = map;',rs);
+if(rs<0||re<=rs)throw Error('Rarity fallback markers missing');
+wishlist=once(wishlist,rarityMarker,testWishlist.slice(rs,re).trimEnd());
+write('wishlist.js',wishlist);
 const oldPedia=JSON.parse(read(dest,'assets/nikke-pedia-master.json')),newPedia=JSON.parse(read(source,'assets/nikke-pedia-master.json'));
 for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프']){
  const row=newPedia.find(x=>x.name===name);if(!row)throw Error('Missing pedia row '+name);
@@ -44,7 +56,7 @@ for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라�
 write('assets/nikke-pedia-master.json',JSON.stringify(oldPedia,null,2)+'\n');
 
 for(const s of ['wishlist.js?v=3.24','pedia.js?v=1058','skill-status.js?v=1.16','overload-tools.js?v=1.562'])if(!index.includes(s))throw Error('Production module changed: '+s);
-index=once(index,'pedia.js?v=1058','pedia.js?v=1584');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');
+index=once(index,'pedia.js?v=1058','pedia.js?v=1586');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');index=once(index,'wishlist.js?v=3.24','wishlist.js?v=1586');
 const files=['private-api-preview-validator.mjs','private-api-connection.mjs','private-api-local-apply.mjs','private-api-sandbox.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs'];
 for(const p of files){if(existsSync(join(dest,p)))throw Error('Unexpected existing file '+p);copyFileSync(join(source,p),join(dest,p));}
 let modal=read(source,'profile-sync-modal-v1582.mjs');
