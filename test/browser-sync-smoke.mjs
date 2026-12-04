@@ -15,14 +15,14 @@ try{
  assert.ok(ready,'local server failed');
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
- let scenario='success',requests=0;
+ let scenario='success',requests=0,expectedProfile=profile;
  await context.route('**/*',async route=>{
   const req=route.request(),url=req.url();
   if(url.startsWith(base+'/'))return route.continue();
   if(url===worker+'/public-sync-preview'){
    const headers={'access-control-allow-origin':base,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type','content-type':'application/json'};
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-   assert.equal(req.method(),'POST');assert.equal(req.postDataJSON().profile_url,profile);assert.equal(req.postDataJSON().area_id,81);
+   assert.equal(req.method(),'POST');assert.equal(req.postDataJSON().profile_url,expectedProfile);assert.equal(req.postDataJSON().area_id,81);
    requests++;
    const data=scenario==='private'?{ok:false,error:'private_roster'}:scenario==='incomplete'?{...fixture,detail_count:1}:fixture;
    return route.fulfill({status:scenario==='private'?403:200,headers,body:JSON.stringify(data)});
@@ -84,6 +84,19 @@ try{
  await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
  const restored=await snapshot(b);
  for(const p of prefixes.slice(0,7))assert.equal(restored[p],second[p],p);
- assert.ok(requests>=5);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
+ await close();
+ // Relink an already populated slot, including cancellation and rollback.
+ expectedProfile='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-987654321'));
+ await open(a);await page.locator('#blDirectUrl').fill(expectedProfile);
+ const beforeRelink=await snapshot(a);
+ page.once('dialog',d=>d.dismiss());await page.locator('#blStart').click();await status('프로필 변경을 취소했습니다');
+ assert.deepEqual(await snapshot(a),beforeRelink);
+ page.once('dialog',d=>d.accept());await page.locator('#blStart').click();await status('프로필 변경 완료');
+ assert.equal((await snapshot(a))[prefixes[4]],expectedProfile);
+ await page.locator('.bl-direct-note details summary').click();
+ page.once('dialog',d=>d.accept());await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
+ const afterRelink=await snapshot(a);
+ for(const p of prefixes.slice(0,7))assert.equal(afterRelink[p],beforeRelink[p],p);
+ assert.ok(requests>=7);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
  await context.close();
 }finally{await browser?.close();server.kill();}
