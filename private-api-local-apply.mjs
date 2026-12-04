@@ -36,28 +36,54 @@ function replaceValues(storage,expected,next){
   throw Error('저장 실패. 원래 값 복구 확인 완료.');
  }
 }
+const normalizeID=v=>{try{const u=new URL(v);if(u.origin!=='https://www.blablalink.com'||u.pathname!=='/user')return null;return atob(u.searchParams.get('openid').replace(/-/g,'+').replace(/_/g,'/'));}catch{return null;}};
+export function profileReplacementRequired(storage,account,source){
+ const suffix=encodeURIComponent(account),linked=storage.getItem('nikke_bl_profile_url_'+suffix),metaRaw=storage.getItem('nikkeBlSyncMeta_'+suffix);
+ const id=normalizeID(source?.url);
+ if(!id||!/^29080-\d{5,30}$/.test(id)||![81,82,83,84,85].includes(source.area))throw Error('프로필 주소 또는 서버 오류');
+ const oldArea=metaRaw===null?null:Number(JSON.parse(metaRaw)?.areaId);
+ return !!(linked&&normalizeID(linked)!==id)||([81,82,83,84,85].includes(oldArea)&&oldArea!==source.area);
+}
+// On an explicitly authorized relink, retain only catalog identity, not the previous player's stats.
+function resetPlayerRows(rows){
+ const staticKeys=new Set(['이름','기업','클래스','속성','무기','버스트','등급','희귀도']);
+ return rows.map(row=>{
+  const clean={};
+  for(const [k,v] of Object.entries(row)){
+   if(staticKeys.has(k))clean[k]=v;
+   else if(!k.startsWith('__'))clean[k]=null;
+  }
+  for(const k of ['돌파','코강','전투력','협투력','호감도','큐브_레벨'])clean[k]=0;
+  for(const p of ['머리','몸통','장갑','다리']){
+   clean[p+'_티어']=0;clean[p+'_레벨']=0;clean[p+'_기업장비']='';
+   for(let n=1;n<=3;n++){clean[p+'_옵'+n]=null;clean[p+'_옵'+n+'값']=null;}
+  }
+  for(const k of ['우코','공증','장탄','크확','크댐','명중','차댐','차속','방어'])clean[k+'(%)']=0;
+  return clean;
+ });
+}
 export function createLocalPlan(storage,account,snapshot,publicSource=null,freshRows=null){
  checkAccount(storage,account);
  if(!snapshot||!(publicSource?[81,82,83,84,85].includes(snapshot.area)&&snapshot.area===publicSource.area:snapshot.area===81)||!Array.isArray(snapshot.rows)||!snapshot.rows.length)throw Error('검증된 직접 조회 데이터가 필요합니다.');
+ let replacing=false;
  const before=getKeys(account).map(k=>[k,storage.getItem(k)]);
  const unusedKey=UNUSED+encodeURIComponent(account);
  const guards=[[ACCOUNT_NAMES,storage.getItem(ACCOUNT_NAMES)],[unusedKey,storage.getItem(unusedKey)]];
  if(publicSource){
   const linkedKey='nikke_bl_profile_url_'+encodeURIComponent(account),metaKey='nikkeBlSyncMeta_'+encodeURIComponent(account);
   const linked=storage.getItem(linkedKey),metaRaw=storage.getItem(metaKey);
-  const normalizeID=v=>{try{const u=new URL(v);if(u.origin!=='https://www.blablalink.com'||u.pathname!=='/user')return null;return atob(u.searchParams.get('openid').replace(/-/g,'+').replace(/_/g,'/'));}catch{return null;}};
-  if(!normalizeID(publicSource.url))throw Error('프로필 주소가 올바르지 않습니다.');
-  if(linked&&normalizeID(linked)!==normalizeID(publicSource.url))throw Error('기존 계정에 연결된 프로필과 다릅니다. 다른 계정을 선택하세요.');
-  const oldArea=metaRaw===null?null:Number(JSON.parse(metaRaw)?.areaId);
-  if([81,82,83,84,85].includes(oldArea)&&oldArea!==snapshot.area)throw Error('기존 계정과 서버가 다릅니다. 다른 계정을 선택하세요.');
+  replacing=profileReplacementRequired(storage,account,publicSource);
+  if(replacing&&publicSource.replaceConfirmed!==true)throw Error('기존 계정에 연결된 프로필 또는 서버가 다릅니다. 변경 확인이 필요합니다.');
   guards.push([linkedKey,linked],[metaKey,metaRaw]);
  }
  // A fresh secondary account may not have a storage key until first use.
  // Only an explicit catalog baseline may initialize an absent key; malformed existing data must fail.
  const baseline={rows:before[0][1]===null&&publicSource&&Array.isArray(freshRows)&&freshRows.length?freshRows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
- const previousOwned=arr(before[2][1],'동기화 보유');
+ let previousOwned=arr(before[2][1],'동기화 보유');
  if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
+ if(replacing){baseline.rows=resetPlayerRows(baseline.rows);baseline.unowned=[];previousOwned=[];}
  const staged=stageSandbox(snapshot,baseline);
+ staged.summary.profile_replaced=replacing;
  if(!staged.summary.updated||staged.summary.skipped.length)throw Error('도감 매칭 오류가 있어 일반 계정 반영을 중단했습니다.');
  const nextOwned=new Map(previousOwned.map(x=>[norm(x),x]));
  for(const n of staged.matchedNames)nextOwned.set(norm(n),n);
@@ -80,8 +106,8 @@ export function extendPlanWithLevels(storage,plan,source,rawLevels){
  try{const m=JSON.parse(oldMeta||'null');if(m&&typeof m==='object'&&!Array.isArray(m))meta=m;}catch{}
  const sameProfile=prev?.account===plan.account&&Number(prev.areaId)===source.area&&prev.profileId===id;
  const now=new Date().toISOString();
- const nextMeta={...meta,at:now,account:plan.account,areaId:source.area,matched:plan.summary.updated,changed:plan.summary.changed,workerVersion:'own-public-api',partialIdentification:!plan.summary.ownership_complete_applied,unresolvedCharacterCount:plan.summary.unresolved?.length||0};
- let nextLevel=oldLevel;
+ const nextMeta={...(plan.summary.profile_replaced?{}:meta),at:now,account:plan.account,areaId:source.area,matched:plan.summary.updated,changed:plan.summary.changed,workerVersion:'own-public-api',partialIdentification:!plan.summary.ownership_complete_applied,unresolvedCharacterCount:plan.summary.unresolved?.length||0};
+ let nextLevel=plan.summary.profile_replaced?null:oldLevel;
  if(synchro!==null||outpost!==null){
   nextLevel=JSON.stringify({account:plan.account,areaId:source.area,profileId:id,synchroLevel:synchro??(sameProfile?integer(prev.synchroLevel,1200):null),outpostLevel:outpost??(sameProfile?integer(prev.outpostLevel,800):null),syncedAt:now});
  }
