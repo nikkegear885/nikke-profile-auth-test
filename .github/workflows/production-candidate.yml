@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node test/build-production-candidate.mjs release-candidate
-      - run: node --check release-candidate/syncro-calculator.js && node --check release-candidate/profile-sync-modal-v1578.mjs && node --check release-candidate/account-level-sync-own-v1578.js
+      - run: node --check release-candidate/syncro-calculator.js && node --check release-candidate/profile-sync-modal-v1580.mjs && node --check release-candidate/account-level-sync-own-v1578.js
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: NIKKE_SMOKE_ROOT=release-candidate node test/browser-sync-smoke.mjs
