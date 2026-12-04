@@ -27,5 +27,6 @@ jobs:
             try{const d=await get('https://nikke-api.pages.dev/api/nikkes/'+id+'?fields=id,resourceId,name,rarity,class,burst,corporation,element,weapon');
             console.log('PUBLIC_CHARACTER_REFERENCE',id,JSON.stringify(d).slice(0,3500));}
             catch(e){console.log('PUBLIC_CHARACTER_REFERENCE_UNAVAILABLE',id,e.message);}
+            for(const candidate of ['https://raw.githubusercontent.com/Mi2O-nikke/Nikke-db/main/public/assets/images/sprite/si_c'+String(id).padStart(3,'0')+'_00_s.png','https://npc-jail.pages.dev/assets/nikke/sprite/si_c'+String(id).padStart(3,'0')+'_00_s.webp']){try{const res=await fetch(candidate,{method:'HEAD',signal:AbortSignal.timeout(8000)});console.log('PUBLIC_IMAGE',id,res.status,res.headers.get('content-type'),candidate);}catch(e){console.log('PUBLIC_IMAGE_UNAVAILABLE',id,e.message);}}
           }
           JS
