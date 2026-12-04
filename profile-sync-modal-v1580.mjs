@@ -1,6 +1,6 @@
 import {validatePreview} from './private-api-preview-validator.mjs?v=2';
 import {WORKER_ORIGIN} from './private-api-connection.mjs?v=1';
-import {commitLocalPlan,restoreLocalBackup,extendPlanWithLevels,profileReplacementRequired} from './private-api-local-apply.mjs?v=5';
+import {commitLocalPlan,restoreLocalBackup,extendPlanWithLevels,profileReplacementRequired} from './private-api-local-apply.mjs?v=1580';
 import {createOwnershipPlan} from './private-api-ownership-v1572.mjs?v=1580';
 const areas={81:'일본 (JP)',82:'북미 (NA)',83:'한국 (KR)',84:'글로벌 (Global)',85:'동남아 (SEA)'};
 function publicURL(raw){
