@@ -198,3 +198,19 @@ test('confirmed relink resets foreign player stats and level cache, preserves ex
 test('native sync applies without replacement prompt and closes only after successful save and refresh',()=>{const modal=readFileSync(new URL('../profile-sync-modal-v1580.mjs',import.meta.url),'utf8');const query=modal.slice(modal.indexOf('async function query(prepare)'));assert.ok(!query.includes('confirm('));assert.ok(query.includes('source.replaceConfirmed=true'));assert.ok(query.includes('completed=true;'));assert.ok(query.includes('setBusy(false);if(completed)close();'));assert.ok(query.indexOf('completed=true;')>query.indexOf('window.__NIKKE_TEST_SYNC_REFRESH__(account)'));});
 
 test('new catalog characters have exact names and old inactive slot gets missing rows without sample stats',()=>{const s=fakeStorage(),a='계정2',rk='nikkeGearManagerV6_account_'+encodeURIComponent(a);s.setItem(rk,JSON.stringify([{'이름':'라피','전투력':100}]));const p=fixture();p.updates[0].name='브래디 : 산타 슈톨렌';p.updates[0].name_code='5189';p.ownedNames=[p.updates[0].name];const source={url:'https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-123456789')),area:81};const plan=createOwnershipPlan(s,a,validatePreview(p),source,[{'이름':'라피'},{'이름':'브래디 : 산타 슈톨렌','전투력':999999,'호감도':40}]);const rows=JSON.parse(plan.after[0][1]);assert.equal(rows[1].__nikkeSyncedOwned,true);assert.equal(rows[1]['전투력'],0);assert.equal(rows[1]['호감도'],0);assert.equal(CODE_NAMES['5188'],'스카이');assert.equal(CODE_NAMES['5189'],'브래디 : 산타 슈톨렌');assert.equal(CODE_NAMES['5190'],'키리 : 블라인드 루돌프');assert.equal(Object.keys(CODE_NAMES).length,209);});
+
+test('all 209 public codes have exactly one corresponding main-page roster entry and new entries have pedia images',()=>{
+ const main=readFileSync(new URL('../index.html',import.meta.url),'utf8'),p=JSON.parse(readFileSync(new URL('../assets/nikke-pedia-master.json',import.meta.url),'utf8'));
+ const i=main.indexOf('const RAW = ['),end=main.indexOf('];',i);
+ const raw=JSON.parse(main.slice(i+12,end+1).replaceAll(':NaN',':null'));
+ const j=main.indexOf('const NIKKE_NEW_ROSTER_META=['),k=main.indexOf('];',j);
+ const added=[...main.slice(j,k).matchAll(/이름:'([^']+)'/g)].map(x=>x[1]);
+ const norm=n=>String(n).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ const roster=new Set([...raw.map(x=>x['이름']),...added].map(norm));
+ assert.equal(roster.size,209);
+ for(const [code,name] of Object.entries(CODE_NAMES)){
+  const canonical=code==='3015'?'스즈하라 사쿠라':name;
+  assert.ok(roster.has(norm(canonical)),code+' '+name);
+ }
+ for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프'])assert.equal(p.filter(x=>x.name===name&&x.image).length,1);
+});
