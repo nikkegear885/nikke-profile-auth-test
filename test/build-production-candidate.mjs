@@ -16,7 +16,7 @@ const begin=test.indexOf('window.__NIKKE_TEST_SYNC_ACCOUNTS__='),end=test.indexO
 if(begin<0||end<=begin)throw Error('Missing tested sync hooks');
 const hooks=test.slice(begin,end).trim();
 let index=original;
-index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.583'");
+index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.585'");
 index=once(index,'onclick="openBlablalinkSyncGuide()"','onclick="window.openPrivateSyncModal()"');
 index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1582.mjs"></script>');
 index=once(index,'function openExcludeCharacterModal(){',hooks+'\n\nfunction openExcludeCharacterModal(){');
@@ -30,6 +30,12 @@ for(const [p,old] of [['pedia.js','1058'],['skill-status.js','1.16']]){
  const originalScript=read(dest,p);
  write(p,originalScript.replace(/nikke-pedia-master\.json\?v=\d+/g,'nikke-pedia-master.json?v=1581'));
 }
+// Port only the tested missing-skill fallback, not the rest of test pedia.js.
+const pedia=read(dest,'pedia.js'),testPedia=read(source,'pedia.js');
+const startSkill='    const apiItem=pediaItems.find(item=>item.apiId',endSkill='    const skills=detail?.details?.skills;';
+const ps=pedia.indexOf(startSkill),pe=pedia.indexOf(endSkill,ps),ts=testPedia.indexOf(startSkill),te=testPedia.indexOf(endSkill,ts);
+if(ps<0||pe<=ps||ts<0||te<=ts)throw Error('Pedia fallback markers missing');
+write('pedia.js',pedia.slice(0,ps)+testPedia.slice(ts,te)+pedia.slice(pe));
 const oldPedia=JSON.parse(read(dest,'assets/nikke-pedia-master.json')),newPedia=JSON.parse(read(source,'assets/nikke-pedia-master.json'));
 for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프']){
  const row=newPedia.find(x=>x.name===name);if(!row)throw Error('Missing pedia row '+name);
@@ -38,7 +44,7 @@ for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라�
 write('assets/nikke-pedia-master.json',JSON.stringify(oldPedia,null,2)+'\n');
 
 for(const s of ['wishlist.js?v=3.24','pedia.js?v=1058','skill-status.js?v=1.16','overload-tools.js?v=1.562'])if(!index.includes(s))throw Error('Production module changed: '+s);
-index=once(index,'pedia.js?v=1058','pedia.js?v=1581');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');
+index=once(index,'pedia.js?v=1058','pedia.js?v=1584');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');
 const files=['private-api-preview-validator.mjs','private-api-connection.mjs','private-api-local-apply.mjs','private-api-sandbox.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs'];
 for(const p of files){if(existsSync(join(dest,p)))throw Error('Unexpected existing file '+p);copyFileSync(join(source,p),join(dest,p));}
 let modal=read(source,'profile-sync-modal-v1582.mjs');
