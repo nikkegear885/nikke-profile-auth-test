@@ -1,6 +1,6 @@
 // Explicit partial local import. Ordinary account storage is shared with production.
 // No API keys, network calls, global ownership clearing, or automatic writes.
-import {stageSandbox} from './private-api-sandbox.mjs?v=2';
+import {stageSandbox} from './private-api-sandbox.mjs?v=1582';
 const ACCOUNT_NAMES='nikke_account_names_v1';
 const PREFIXES=['nikkeGearManagerV6_account_','nikke_unowned_characters_v1_','nikke_synced_owned_characters_v1_'];
 const UNUSED='nikke_unused_characters_v3_';
