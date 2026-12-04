@@ -82,6 +82,14 @@ export function createLocalPlan(storage,account,snapshot,publicSource=null,fresh
  let previousOwned=arr(before[2][1],'동기화 보유');
  if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
  if(replacing){baseline.rows=resetPlayerRows(baseline.rows);baseline.unowned=[];previousOwned=[];}
+ // Existing inactive slots may predate newly registered catalog rows. Append only absent identities.
+ if(publicSource&&Array.isArray(freshRows)){
+  const identity=r=>norm(r['이름']==='사쿠라'&&r['기업']==='어브노멀'?'스즈하라 사쿠라':r['이름']);
+  const seen=new Set(baseline.rows.map(identity));
+  for(const row of resetPlayerRows(freshRows)){
+   const k=identity(row);if(k&&!seen.has(k)){baseline.rows.push(row);seen.add(k);}
+  }
+ }
  const staged=stageSandbox(snapshot,baseline);
  staged.summary.profile_replaced=replacing;
  if(!staged.summary.updated||staged.summary.skipped.length)throw Error('도감 매칭 오류가 있어 일반 계정 반영을 중단했습니다.');
