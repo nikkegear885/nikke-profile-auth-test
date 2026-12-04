@@ -20,6 +20,7 @@ jobs:
           repository: nikkegear885/nikke-
           ref: a7fcc3d4d69844b9818d2f1b545ee45a59f125eb
           path: production-release
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
