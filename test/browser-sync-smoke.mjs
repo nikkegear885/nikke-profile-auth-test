@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 const base='http://127.0.0.1:8765',worker='https://nikke-private-api.nikke-profile-verify.workers.dev';
-const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore',cwd:process.env.NIKKE_SMOKE_ROOT||process.cwd()});
 let browser;
 const profile='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-123456789'));
 const parts=Object.fromEntries(['머리','몸통','장갑','다리'].map(k=>[k,{tier:10,level:5,raw_option_ids:[7000815,0,7000511],overload_preview:[{line:1,id:7000815,status:'decoded',key:'atk',tier:15,percent:14.63,raw_value:1463},{line:2,id:0,status:'empty'},{line:3,id:7000511,status:'decoded',key:'ele',tier:11,percent:23.56,raw_value:2356}]}]));
