@@ -5073,7 +5073,7 @@ async function loadNikkePediaImages(){
   if(NIKKE_PEDIA_IMAGES_LOADED)return;
   NIKKE_PEDIA_IMAGES_LOADED=true;
   try{
-    const res=await fetch('assets/nikke-pedia-master.json?v=1051',{cache:'no-store'});
+    const res=await fetch('assets/nikke-pedia-master.json?v=1580',{cache:'no-store'});
     if(!res.ok)throw new Error('pedia http '+res.status);
     const list=await res.json();
     if(!Array.isArray(list))throw new Error('invalid pedia data');
@@ -6953,8 +6953,8 @@ document.getElementById('search').addEventListener('input',renderTable);document
 window.__NIKKE_TEST_SYNC_ACCOUNTS__=()=>({names:ACCOUNTS.slice(),active:activeAccount});
 // Unvisited secondary accounts have no legacy migration source. Supply a read-only catalog baseline.
 window.__NIKKE_TEST_FRESH_SYNC_ROWS__=account=>{
- if(!ACCOUNTS.includes(account)||account===ACCOUNTS[0])return null;
- if(localStorage.getItem(accountStorageKey(ACCOUNT_STORAGE_PREFIX,account))!==null)return null;
+ if(!ACCOUNTS.includes(account))return null;
+ if(account===ACCOUNTS[0]&&localStorage.getItem(accountStorageKey(ACCOUNT_STORAGE_PREFIX,account))===null)return null;
  return createFreshAccountData();
 };
 window.__NIKKE_TEST_SYNC_REFRESH__=account=>{
@@ -7296,7 +7296,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=20261204-own-levels"></script><script type="module" src="profile-sync-modal-v1580.mjs"></script><script src="pedia.js?v=1059"></script><script src="wishlist.js?v=1.558"></script><script src="stage-deck.js?v=1.427"></script><script src="skill-status.js?v=1.17"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=20261204-own-levels"></script><script type="module" src="profile-sync-modal-v1580.mjs"></script><script src="pedia.js?v=1580"></script><script src="wishlist.js?v=1.558"></script><script src="stage-deck.js?v=1.427"></script><script src="skill-status.js?v=1580"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
