@@ -1,5 +1,5 @@
 import {CODE_NAMES} from './private-api-ownership-catalog-v1572.mjs';
-import {createLocalPlan} from './private-api-local-apply.mjs?v=2';
+import {createLocalPlan} from './private-api-local-apply.mjs?v=4';
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const canonical=(name,corp)=>name==='사쿠라 (SR)'||name==='사쿠라 스즈하라'||(name==='사쿠라'&&corp==='어브노멀')?'스즈하라 사쿠라':name;
 const nameKey=(name,corp)=>norm(canonical(name,corp));
@@ -10,8 +10,8 @@ for(const [code,name] of Object.entries(CODE_NAMES)){
 }
 const parts=['머리','몸통','장갑','다리'];
 const totals=['우코','공증','장탄','크확','크댐','명중','차댐','차속','방어'];
-export function createOwnershipPlan(storage,account,snapshot,source){
- const plan=createLocalPlan(storage,account,snapshot,source);
+export function createOwnershipPlan(storage,account,snapshot,source,freshRows=null){
+ const plan=createLocalPlan(storage,account,snapshot,source,freshRows);
  const info=plan.summary;
  info.ownership_applied=false;info.auto_unowned_count=null;info.new_unowned_count=null;info.ownership_unverified_count=null;
  // Only a validated, complete set of *codes* is sufficient for negative ownership.
