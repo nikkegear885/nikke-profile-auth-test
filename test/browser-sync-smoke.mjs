@@ -46,6 +46,11 @@ try{
  };
  const status=async phrase=>{await page.waitForFunction(s=>document.getElementById('blDirectStatus')?.textContent.includes(s),phrase,{timeout:15000});};
  const close=()=>page.locator('#blDirectDismiss').click();
+ const nav=async view=>{
+  const menu=page.locator('#sidebarTopToggle');
+  if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+  await page.locator('[data-view="'+view+'"]').first().click();
+ };
  const first=await snapshot(a);
  await open(a);await page.locator('#blCheck').click();await status('조회 확인 완료');
  assert.deepEqual(await snapshot(a),first,'read-only check changed account storage');
@@ -59,14 +64,14 @@ try{
  assert.ok(JSON.parse(applied[prefixes[1]]).includes('아니스'));assert.equal(JSON.parse(applied[prefixes[6]]).synchroLevel,703);
  assert.ok(applied[prefixes[7]]);
  await close();
- await page.locator('[data-view="skillStatus"]').first().click();
+ await nav('skillStatus');
  await page.waitForFunction(()=>document.querySelector('#skillStatusBody')?.textContent.includes('라피'));
- await page.locator('[data-view="syncro"]').first().click();
+ await nav('syncro');
  const frame=page.frameLocator('#syncroIframe');
  await frame.locator('input[data-key="current"]').waitFor({state:'visible'});
  await page.waitForFunction(()=>document.querySelector('#syncroIframe')?.contentDocument?.querySelector('input[data-key="current"]')?.value==='703');
  assert.equal(await frame.locator('input[data-key="outpost"]').inputValue(),'747');
- await page.locator('[data-view="characters"]').first().click();
+ await nav('characters');
  // Account2 must have no stored rows before the first synchronization.
  await page.evaluate(k=>localStorage.removeItem(k),key(prefixes[0],b));
  const second=await snapshot(b);assert.equal(second[prefixes[0]],null);
