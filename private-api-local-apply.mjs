@@ -36,7 +36,7 @@ function replaceValues(storage,expected,next){
   throw Error('저장 실패. 원래 값 복구 확인 완료.');
  }
 }
-export function createLocalPlan(storage,account,snapshot,publicSource=null){
+export function createLocalPlan(storage,account,snapshot,publicSource=null,freshRows=null){
  checkAccount(storage,account);
  if(!snapshot||!(publicSource?[81,82,83,84,85].includes(snapshot.area)&&snapshot.area===publicSource.area:snapshot.area===81)||!Array.isArray(snapshot.rows)||!snapshot.rows.length)throw Error('검증된 직접 조회 데이터가 필요합니다.');
  const before=getKeys(account).map(k=>[k,storage.getItem(k)]);
@@ -52,7 +52,9 @@ export function createLocalPlan(storage,account,snapshot,publicSource=null){
   if([81,82,83,84,85].includes(oldArea)&&oldArea!==snapshot.area)throw Error('기존 계정과 서버가 다릅니다. 다른 계정을 선택하세요.');
   guards.push([linkedKey,linked],[metaKey,metaRaw]);
  }
- const baseline={rows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
+ // A fresh secondary account may not have a storage key until first use.
+ // Only an explicit catalog baseline may initialize an absent key; malformed existing data must fail.
+ const baseline={rows:before[0][1]===null&&publicSource&&Array.isArray(freshRows)&&freshRows.length?freshRows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
  const previousOwned=arr(before[2][1],'동기화 보유');
  if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
  const staged=stageSandbox(snapshot,baseline);
@@ -99,10 +101,21 @@ export function commitLocalPlan(storage,plan){
  const key=backupKey(plan.account);
  // Durable rollback copy must exist before touching account keys. Fail closed on quota error.
  const backup=JSON.stringify({version:1,account:plan.account,before:plan.before,after:plan.after,guards:plan.guards,createdAt:plan.createdAt});
+ const previousBackup=storage.getItem(key);
  storage.setItem(key,backup);
  if(storage.getItem(key)!==backup)throw Error('원본 백업 저장 확인 실패');
- if(!same(storage,plan.guards))throw Error('계정 상태가 변경되었습니다. 다시 계산하세요.');
- replaceValues(storage,plan.before,plan.after);
+ try{
+  if(!same(storage,plan.guards))throw Error('계정 상태가 변경되었습니다. 다시 계산하세요.');
+  replaceValues(storage,plan.before,plan.after);
+ }catch(e){
+  // Preserve the last successful recovery point if this attempted sync left account data unchanged.
+  // If rollback is incomplete, retain the new emergency backup instead.
+  if(same(storage,plan.before)&&storage.getItem(key)===backup){
+   try{write(storage,key,previousBackup);if(storage.getItem(key)!==previousBackup)throw Error('backup mismatch');}
+   catch{throw Error('계정 원본은 유지되었으나 이전 복구 백업 복원에 실패했습니다.');}
+  }
+  throw e;
+ }
  return plan.summary;
 }
 export function restoreLocalBackup(storage,account){
