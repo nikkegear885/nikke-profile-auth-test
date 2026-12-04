@@ -101,6 +101,7 @@ try{
  for(const p of prefixes.slice(0,7))assert.equal(afterRelink[p],beforeRelink[p],p);
  assert.ok(requests>=6);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
  // Exercise the real modal in a narrow touch-style viewport, without external requests.
+ await close();await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
  await page.setViewportSize({width:360,height:640});
  expectedProfile=profile;await open(a);
  const modal=page.locator('.bl-direct-modal');
