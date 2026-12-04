@@ -68,3 +68,11 @@ test('test-site uses only the private sync path; legacy network paths are disabl
  assert.ok(page.includes('id="connect"'));assert.ok(page.includes('id="downloadBackup"'));assert.ok(page.includes('id="restoreLocal"'));
  for(const marker of ["$('file')","$('sandbox')","openSandbox()"])assert.ok(!ui.includes(marker),marker);
 });
+
+test('public sync supports explicit non-JP region and refuses different linked profiles or server',()=>{
+ const s=fakeStorage(),a='계정1',suffix=encodeURIComponent(a),rk='nikkeGearManagerV6_account_'+suffix,lk='nikke_bl_profile_url_'+suffix,mk='nikkeBlSyncMeta_'+suffix;
+ s.setItem(rk,JSON.stringify([{'이름':'라피'}]));const payload=fixture();payload.area_id=83;const snap=validatePreview(payload),url='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-123456789'));
+ assert.throws(()=>createLocalPlan(s,a,snap));const p=createLocalPlan(s,a,snap,{url,area:83});assert.equal(p.summary.updated,1);
+ s.setItem(lk,'https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-999999999')));assert.throws(()=>createLocalPlan(s,a,snap,{url,area:83}));assert.throws(()=>commitLocalPlan(s,p));
+ s.setItem(lk,url);s.setItem(mk,JSON.stringify({areaId:81}));assert.throws(()=>createLocalPlan(s,a,snap,{url,area:83}));
+});

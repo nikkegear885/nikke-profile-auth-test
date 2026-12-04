@@ -1,8 +1,8 @@
 import {validatePreview} from './private-api-preview-validator.mjs?v=2';
 import {WORKER_ORIGIN,acceptConnectionMessage} from './private-api-connection.mjs?v=1';
-import {createLocalPlan,backupDocument,commitLocalPlan,restoreLocalBackup} from './private-api-local-apply.mjs?v=1';
+import {createLocalPlan,backupDocument,commitLocalPlan,restoreLocalBackup} from './private-api-local-apply.mjs?v=2';
 const $=id=>document.getElementById(id);
-let snapshot=null;
+let snapshot=null,publicSource=null,publicBusy=false;
 const areas={81:'일본 (JP)',82:'북미 (NA)',83:'한국 (KR)',84:'글로벌',85:'동남아'};
 function render(){
  const row=snapshot?.rows[Number($('character').value)];
@@ -24,7 +24,7 @@ function closeConnection(){
  $('connect').disabled=false;
 }
 function clearPreview(){
- snapshot=null;localReady=false;invalidateLocal();$('localApply').hidden=true;$('results').hidden=true;$('character').replaceChildren();$('parts').replaceChildren();$('status').textContent='';
+ snapshot=null;publicSource=null;localReady=false;invalidateLocal();$('localApply').hidden=true;$('results').hidden=true;$('character').replaceChildren();$('parts').replaceChildren();$('status').textContent='';
 }
 function showPreview(parsed,allowLocal=false){
   snapshot=parsed;$('status').textContent='검사 통과 · 저장된 계정 데이터 변경 없음';
@@ -38,13 +38,14 @@ function showError(e){
  $('status').textContent='검사 실패 · 기존 데이터 유지: '+(String(e.message||'잘못된 데이터'));
 }
 $('connect').addEventListener('click',()=>{
+ if(publicBusy)return;
  closeConnection();
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
  const popup=window.open(WORKER_ORIGIN+'/connect#'+nonce,'nikkePrivate_'+nonce,'popup,width=520,height=680');
  if(!popup){$('connectStatus').textContent='팝업이 차단되었습니다. 허용 후 다시 시도해 주세요.';return;}
  clearPreview();
  connection={popup,nonce,ready:false};
- $('connect').disabled=true;$('connectStatus').textContent='개인 API 창에서 인증을 진행하세요. 주소창의 도메인을 확인하세요.';
+ $('connect').disabled=true;$('publicConnect').disabled=true;$('connectStatus').textContent='개인 API 창에서 인증을 진행하세요. 주소창의 도메인을 확인하세요.';
 });
 window.addEventListener('message',event=>{
  const c=connection;
@@ -53,7 +54,7 @@ window.addEventListener('message',event=>{
    c.ready=true;c.popup.postMessage({type:'NIKKE_PRIVATE_CONNECT_ACK',nonce:c.nonce},WORKER_ORIGIN);return;
  }
  if(event.data.type==='NIKKE_PRIVATE_CONNECT_RESULT'&&c.ready){
-   connection=null;$('connect').disabled=false;
+   connection=null;$('connect').disabled=false;$('publicConnect').disabled=false;
    try{
     const parsed=validatePreview(event.data.payload);
     showPreview(parsed,event.data.payload.api_version==='0.2.0-preview'&&event.data.payload.local_partial_apply_allowed===true&&parsed.area===81);$('connectStatus').textContent='직접 조회 완료 · 저장된 일반 계정 데이터 변경 없음';
@@ -62,9 +63,50 @@ window.addEventListener('message',event=>{
  }
 });
 setInterval(()=>{
- if(connection&&connection.popup.closed){connection=null;$('connect').disabled=false;$('connectStatus').textContent='인증 창이 닫혔습니다. 다시 연결할 수 있습니다.';}
+ if(connection&&connection.popup.closed){connection=null;$('connect').disabled=false;$('publicConnect').disabled=false;$('connectStatus').textContent='인증 창이 닫혔습니다. 다시 연결할 수 있습니다.';}
 },1000);
 window.addEventListener('pagehide',closeConnection);
+function publicURL(raw){
+ const u=new URL(raw.trim()),id=u.searchParams.get('openid');
+ if(u.origin!=='https://www.blablalink.com'||u.pathname!=='/user'||u.username||u.password||u.searchParams.getAll('openid').length!==1||!id||!(/^[A-Za-z0-9+/_=-]{12,256}$/.test(id)))throw Error('올바른 BlaBlaLink 공개 프로필 주소를 입력해 주세요.');
+ const decoded=atob(id.replace(/-/g,'+').replace(/_/g,'/'));
+ if(!/^29080-\d{5,30}$/.test(decoded))throw Error('NIKKE 프로필 주소가 아닙니다.');
+ const clean=new URL('https://www.blablalink.com/user');clean.searchParams.set('openid',btoa(decoded));return clean.href;
+}
+const publicErrors={
+ public_access_unverified:'공식 API에서 공개 보유·장비 데이터 접근을 확인하지 못했습니다. ShiftyPad 공개 설정을 확인해 주세요. 공개 설정이 정상이어도 공식 API가 별도 인증을 요구하면 이 시험 경로는 실패할 수 있습니다.',
+ incomplete_public_data:'공개 데이터가 불완전합니다. 기존 계정 데이터는 유지합니다.',
+ rate_limited:'조회 횟수 제한에 도달했습니다. 잠시 후 다시 시도해 주세요.',
+ public_rate_limit_unconfigured:'공용 조회 서버 설정이 아직 완료되지 않았습니다.',
+ upstream_unavailable:'공식 API 연결에 실패했습니다.',
+ invalid_profile_or_area:'프로필 주소 또는 서버 선택을 확인해 주세요.'
+};
+$('publicConnect').addEventListener('click',async()=>{
+ if(publicBusy||connection)return;
+ let url;try{url=publicURL($('profileURL').value);}catch{$('publicStatus').textContent='올바른 BlaBlaLink 공개 프로필 주소를 입력해 주세요.';return;}
+ clearPreview();publicBusy=true;$('publicConnect').disabled=true;$('connect').disabled=true;$('profileURL').disabled=true;$('publicArea').disabled=true;
+ $('publicStatus').textContent='공개 프로필을 조회하는 중…';
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+ try{
+  const chosen=$('publicArea').value,body={profile_url:url,...(chosen?{area_id:Number(chosen)}:{})};
+  const response=await fetch(WORKER_ORIGIN+'/public-sync-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+  const payload=await response.json();
+  if(!response.ok||payload.ok!==true){
+   if(payload.error==='multiple_rosters'){
+    const options=(Array.isArray(payload.candidates)?payload.candidates:[]).filter(x=>Object.hasOwn(areas,x.area_id));
+    throw Error('여러 서버가 확인되었습니다. 실제 서버를 직접 선택하세요. '+options.map(x=>areas[x.area_id]+' '+x.character_count+'명').join(' / '));
+   }
+   throw Error(publicErrors[payload.error]||'공개 조회에 실패했습니다. (HTTP '+response.status+')');
+  }
+  if(payload.api_version!=='0.2.1-public-beta'||payload.local_partial_apply_allowed!==true)throw Error('공개 조회 응답 검증 실패');
+  const parsed=validatePreview(payload);if(chosen&&Number(chosen)!==parsed.area)throw Error('요청 서버와 응답 서버가 일치하지 않습니다.');
+  publicSource={url,area:parsed.area};
+  showPreview(parsed,true);$('publicStatus').textContent='공개 프로필 조회 완료 · 계정 반영 전 검증 통과';
+ }catch(e){$('publicStatus').textContent=e.name==='AbortError'?'조회 시간 초과. 기존 데이터 유지.':String(e.message||'조회 실패');}
+ finally{clearTimeout(timer);publicBusy=false;$('publicConnect').disabled=false;$('connect').disabled=false;$('profileURL').disabled=false;$('publicArea').disabled=false;}
+});
+for(const id of ['profileURL','publicArea'])$(id).addEventListener('change',()=>{if(publicSource){clearPreview();$('publicStatus').textContent='프로필 또는 서버가 변경되었습니다. 다시 조회하세요.';}});
+
 
 
 let localReady=false,localPlan=null,downloaded=false;
@@ -88,7 +130,7 @@ $('planLocal').addEventListener('click',()=>{
  invalidateLocal();
  try{
   if(!localReady)throw Error('직접 조회가 필요합니다.');
-  localPlan=createLocalPlan(localStorage,$('localAccount').value,snapshot);
+  localPlan=createLocalPlan(localStorage,$('localAccount').value,snapshot,publicSource);
   const s=localPlan.summary;$('localStatus').textContent=localPlan.account+' · '+s.updated+'명 / '+s.changed+'개 필드 변경 / '+s.preserved+'개 미확인 값 보존 / '+s.untouched+'명 유지. 미보유 전체 판정 없음.';
   $('downloadBackup').disabled=false;
  }catch(e){$('localStatus').textContent='계산 실패: '+e.message;}
@@ -103,7 +145,7 @@ $('downloadBackup').addEventListener('click',()=>{
 });
 $('applyLocal').addEventListener('click',()=>{
  if(!localReady||!localPlan||!downloaded||!$('backupConfirmed').checked||!$('tabsClosed').checked||localPlan.account!==$('localAccount').value)return;
- if(!window.confirm(localPlan.account+'에 '+localPlan.summary.updated+'명의 데이터를 실제 저장합니다. 본섭에도 반영됩니다. 계속할까요?'))return;
+ if(!window.confirm(localPlan.account+'에 '+areas[snapshot.area]+' 서버의 '+localPlan.summary.updated+'명 데이터를 실제 저장합니다. 본섭에도 반영됩니다. 계속할까요?'))return;
  try{const s=commitLocalPlan(localStorage,localPlan);invalidateLocal();$('localSaved').textContent='부분 동기화 완료 · '+s.updated+'명 / '+s.changed+'개 필드 변경. 일반 사이트를 다시 열어 확인하세요.';}
  catch(e){invalidateLocal();$('localSaved').textContent='반영 중단: '+e.message;}
 });

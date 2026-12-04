@@ -36,12 +36,22 @@ function replaceValues(storage,expected,next){
   throw Error('저장 실패. 원래 값 복구 확인 완료.');
  }
 }
-export function createLocalPlan(storage,account,snapshot){
+export function createLocalPlan(storage,account,snapshot,publicSource=null){
  checkAccount(storage,account);
- if(snapshot?.area!==81||!Array.isArray(snapshot.rows)||!snapshot.rows.length)throw Error('일본 서버의 직접 조회 데이터가 필요합니다.');
+ if(!snapshot||!(publicSource?[81,82,83,84,85].includes(snapshot.area)&&snapshot.area===publicSource.area:snapshot.area===81)||!Array.isArray(snapshot.rows)||!snapshot.rows.length)throw Error('검증된 직접 조회 데이터가 필요합니다.');
  const before=getKeys(account).map(k=>[k,storage.getItem(k)]);
  const unusedKey=UNUSED+encodeURIComponent(account);
  const guards=[[ACCOUNT_NAMES,storage.getItem(ACCOUNT_NAMES)],[unusedKey,storage.getItem(unusedKey)]];
+ if(publicSource){
+  const linkedKey='nikke_bl_profile_url_'+encodeURIComponent(account),metaKey='nikkeBlSyncMeta_'+encodeURIComponent(account);
+  const linked=storage.getItem(linkedKey),metaRaw=storage.getItem(metaKey);
+  const normalizeID=v=>{try{const u=new URL(v);if(u.origin!=='https://www.blablalink.com'||u.pathname!=='/user')return null;return atob(u.searchParams.get('openid').replace(/-/g,'+').replace(/_/g,'/'));}catch{return null;}};
+  if(!normalizeID(publicSource.url))throw Error('프로필 주소가 올바르지 않습니다.');
+  if(linked&&normalizeID(linked)!==normalizeID(publicSource.url))throw Error('기존 계정에 연결된 프로필과 다릅니다. 다른 계정을 선택하세요.');
+  const oldArea=metaRaw===null?null:Number(JSON.parse(metaRaw)?.areaId);
+  if([81,82,83,84,85].includes(oldArea)&&oldArea!==snapshot.area)throw Error('기존 계정과 서버가 다릅니다. 다른 계정을 선택하세요.');
+  guards.push([linkedKey,linked],[metaKey,metaRaw]);
+ }
  const baseline={rows:arr(before[0][1],'계정',true),unowned:arr(before[1][1],'미보유'),unused:arr(guards[1][1],'미사용')};
  const previousOwned=arr(before[2][1],'동기화 보유');
  if([...baseline.unowned,...baseline.unused,...previousOwned].some(x=>typeof x!=='string'))throw Error('보유 상태 형식 오류');
@@ -75,7 +85,7 @@ export function restoreLocalBackup(storage,account){
  const b=JSON.parse(raw),keys=getKeys(account);
  const valid=entries=>Array.isArray(entries)&&entries.length===keys.length&&entries.every((entry,i)=>Array.isArray(entry)&&entry.length===2&&entry[0]===keys[i]&&(entry[1]===null||typeof entry[1]==='string'));
  if(b.version!==1||b.account!==account||!valid(b.before)||!valid(b.after))throw Error('백업 형식 오류');
- if(!Array.isArray(b.guards)||b.guards.length!==2||b.guards[0][0]!==ACCOUNT_NAMES||b.guards[1][0]!==UNUSED+encodeURIComponent(account)||!same(storage,b.guards))throw Error('반영 이후 계정 설정이 변경되었습니다. 자동 복구하지 않습니다.');
+ if(!Array.isArray(b.guards)||![2,4].includes(b.guards.length)||b.guards[0][0]!==ACCOUNT_NAMES||b.guards[1][0]!==UNUSED+encodeURIComponent(account)||(b.guards.length===4&&(b.guards[2][0]!=='nikke_bl_profile_url_'+encodeURIComponent(account)||b.guards[3][0]!=='nikkeBlSyncMeta_'+encodeURIComponent(account)))||!same(storage,b.guards))throw Error('반영 이후 계정 설정이 변경되었습니다. 자동 복구하지 않습니다.');
  if(!same(storage,b.after))throw Error('반영 이후 다른 기록이 변경되었습니다. 자동 복구하지 않습니다.');
  replaceValues(storage,b.after,b.before);
  return true;
