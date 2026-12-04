@@ -21,9 +21,9 @@ jobs:
             if(api.ok!==true||api.revision!=='20261204-209'||api.character_count!==209)throw Error('Worker catalog revision mismatch');
           }catch(e){failed=true;console.log('WORKER_CHECK_FAILED:',e.message);}
           try{
-            const html=await (await get('https://nikkegear885.github.io/nikke-profile-auth-test/?verify=1582')).text();
-            if(!html.includes("EMBEDDED_VERSION='1.582'")||!html.includes('profile-sync-modal-v1582.mjs'))throw Error('Test Pages revision mismatch');
-            console.log('PAGES_CHECK_OK: 1.582');
+            const html=await (await get('https://nikkegear885.github.io/nikke-profile-auth-test/?verify=1584')).text();
+            if(!html.includes("EMBEDDED_VERSION='1.584'")||!html.includes('profile-sync-modal-v1582.mjs'))throw Error('Test Pages revision mismatch');
+            console.log('PAGES_CHECK_OK: 1.584');
           }catch(e){failed=true;console.log('PAGES_CHECK_FAILED:',e.message);}
           if(failed)process.exitCode=1;
           JS
