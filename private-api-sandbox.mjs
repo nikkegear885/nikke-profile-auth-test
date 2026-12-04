@@ -36,10 +36,16 @@ export function stageSandbox(snapshot,baseline){
    const totals=Object.fromEntries(TOTALS.map(x=>[x,0]));
    for(const g of u.parts){
      const p=g.part;
-     copyKnown(p+'_티어',g.tier);copyKnown(p+'_레벨',g.level);
-     // A null corporation means unverified; never infer "no manufacturer".
-     copyKnown(p+'_기업장비',g.corporation);
      if(g.options.length!==3)throw Error('장비 줄 오류');
+     // Explicitly unequipped slots cannot retain the old item's manufacturer or level.
+     // For a present item, an absent manufacturer remains unknown.
+     if(g.tier===0){
+       if(g.options.some(o=>o.status!=='empty')||(g.level!==null&&g.level!==undefined&&g.level!==0))throw Error('미착용 장비의 옵션 또는 레벨 정보가 일치하지 않습니다.');
+       set(p+'_티어',0);set(p+'_레벨',0);set(p+'_기업장비','');
+     }else{
+       copyKnown(p+'_티어',g.tier);copyKnown(p+'_레벨',g.level);
+       copyKnown(p+'_기업장비',g.corporation);
+     }
      for(const [i,o] of g.options.entries()){
        if(o.line!==i+1)throw Error('옵션 줄 불일치');
        const key=p+'_옵'+(i+1);
