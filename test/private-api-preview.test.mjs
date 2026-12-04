@@ -61,7 +61,7 @@ test('test-site uses only the private sync path; legacy network paths are disabl
  const levels=readFileSync(new URL('../account-level-sync.js',import.meta.url),'utf8');
  const page=readFileSync(new URL('../profile-sync-v1569.html',import.meta.url),'utf8');
  const ui=readFileSync(new URL('../profile-sync-ui-v1569.mjs',import.meta.url),'utf8');
- assert.ok(main.includes('onclick="window.openPrivateSyncModal()"'));assert.ok(main.includes('src="profile-sync-modal-v1576.mjs"'));
+ assert.ok(main.includes('onclick="window.openPrivateSyncModal()"'));assert.ok(main.includes('src="profile-sync-modal-v1577.mjs"'));
  for(const marker of ['src="scriptless-sync.js','src="profile-import-button.js','id="blsyncModal"','function startBlablalinkSync','__NIKKE_GM_APPLY_SYNC__','NIKKE_GM_BL_TEST_SYNC_RESULT'])assert.ok(!main.includes(marker),marker);
  assert.ok(!levels.includes('fetch('));assert.ok(!levels.includes('__NIKKE_GM_SYNC_LEVELS__'));
  for(const marker of ['id="file"','id="sandbox"','id="saveSandbox"'])assert.ok(!page.includes(marker),marker);
@@ -83,7 +83,7 @@ test('new versioned public sync page is default; old path redirects',()=>{
  assert.ok(old.includes('profile-sync-v1569.html'));assert.ok(page.includes('id="profileURL"'));assert.ok(page.includes('id="publicConnect"'));assert.ok(page.includes('profile-sync-ui-v1569.mjs'));assert.ok(page.indexOf('id="publicConnect"')<page.indexOf('id="connect"'));
 });
 
-test('main sync opens native modal using same verified public route and backup-protected apply',()=>{const main=readFileSync(new URL('../index.html',import.meta.url),'utf8');const modal=readFileSync(new URL('../profile-sync-modal-v1576.mjs',import.meta.url),'utf8');assert.ok(main.includes('window.__NIKKE_TEST_SYNC_REFRESH__'));assert.ok(modal.includes('window.openPrivateSyncModal='));for(const marker of ["'/public-sync-preview'","validatePreview(payload)","createOwnershipPlan(localStorage,account","commitLocalPlan(localStorage,plan)","restoreLocalBackup(localStorage,target)","bl-direct-modal"])assert.ok(modal.includes(marker),marker);assert.ok(!modal.includes('location.href='));assert.ok(!modal.includes('nikke-api.pages.dev'));for(const marker of ['blBackupOk','blTabsOk','blReview','blApply','backupDocument'])assert.ok(!modal.includes(marker),marker);assert.ok(modal.indexOf('if(!prepare)')<modal.indexOf('commitLocalPlan(localStorage,plan)'));assert.ok(modal.includes('before.some(([k,v])=>localStorage.getItem(k)!==v)'));});
+test('main sync opens native modal using same verified public route and backup-protected apply',()=>{const main=readFileSync(new URL('../index.html',import.meta.url),'utf8');const modal=readFileSync(new URL('../profile-sync-modal-v1577.mjs',import.meta.url),'utf8');assert.ok(main.includes('window.__NIKKE_TEST_SYNC_REFRESH__'));assert.ok(modal.includes('window.openPrivateSyncModal='));for(const marker of ["'/public-sync-preview'","validatePreview(payload)","createOwnershipPlan(localStorage,account","commitLocalPlan(localStorage,plan)","restoreLocalBackup(localStorage,target)","bl-direct-modal"])assert.ok(modal.includes(marker),marker);assert.ok(!modal.includes('location.href='));assert.ok(!modal.includes('nikke-api.pages.dev'));for(const marker of ['blBackupOk','blTabsOk','blReview','blApply','backupDocument'])assert.ok(!modal.includes(marker),marker);assert.ok(modal.indexOf('if(!prepare)')<modal.indexOf('commitLocalPlan(localStorage,plan)'));assert.ok(modal.includes('before.some(([k,v])=>localStorage.getItem(k)!==v)'));});
 
 test('automatic commit creates backup before any account changes and refuses quota failure',()=>{const s=fakeStorage(),a='계정1',suffix=encodeURIComponent(a),rk='nikkeGearManagerV6_account_'+suffix,bk='nikke_private_local_backup_v1_'+suffix;s.setItem(rk,JSON.stringify([{'이름':'라피'}]));const original=s.getItem(rk),plan=createLocalPlan(s,a,validatePreview(fixture())),set=s.setItem;s.setItem=(k,v)=>{if(k===bk)throw Error('quota');set(k,v);};assert.throws(()=>commitLocalPlan(s,plan));assert.equal(s.getItem(rk),original);s.setItem=set;commitLocalPlan(s,plan);assert.equal(JSON.parse(s.getItem(bk)).before[0][1],original);assert.equal(restoreLocalBackup(s,a),true);assert.equal(s.getItem(rk),original);});
 
@@ -131,7 +131,7 @@ test('failed second sync preserves previous successful recovery point',()=>{
  s.setItem=set;assert.equal(restoreLocalBackup(s,a),true);assert.equal(s.getItem(rk),original);
 });
 test('fresh account baseline is read-only and limited to secondary ordinary accounts',()=>{
- const main=readFileSync(new URL('../index.html',import.meta.url),'utf8'),modal=readFileSync(new URL('../profile-sync-modal-v1576.mjs',import.meta.url),'utf8');
+ const main=readFileSync(new URL('../index.html',import.meta.url),'utf8'),modal=readFileSync(new URL('../profile-sync-modal-v1577.mjs',import.meta.url),'utf8');
  const start=main.indexOf('window.__NIKKE_TEST_FRESH_SYNC_ROWS__=account=>{'),end=main.indexOf('window.__NIKKE_TEST_SYNC_REFRESH__=',start);
  assert.ok(start>=0&&end>start);const fn=main.slice(start,end);assert.ok(fn.includes('account===ACCOUNTS[0]'));assert.ok(fn.includes('return createFreshAccountData()'));assert.ok(!fn.includes('setItem('));assert.ok(modal.includes('window.__NIKKE_TEST_FRESH_SYNC_ROWS__?.(account)'));
 });
@@ -175,4 +175,22 @@ test('own API refresh triggers active skill and wishlist views and uses new calc
  const start=main.indexOf('window.__NIKKE_TEST_SYNC_REFRESH__=account=>{'),end=main.indexOf('function openExcludeCharacterModal',start);
  assert.ok(start>=0&&end>start);const code=main.slice(start,end);
  assert.ok(code.includes('if(account!==activeAccount)return;'));assert.ok(code.includes('window.__NIKKE_GM_REFRESH_SKILL_STATUS__?.(account)'));assert.ok(code.includes('window.renderWishlist()'));assert.ok(main.includes('syncro-calculator.html?v=1575'));assert.ok(calc.includes('syncro-calculator.js?v=1575'));
+});
+
+test('confirmed relink resets foreign player stats and level cache, preserves exclusion preference, and restores original account',()=>{
+ const s=fakeStorage(),a='계정1',k=encodeURIComponent(a),rk='nikkeGearManagerV6_account_'+k,uk='nikke_unowned_characters_v1_'+k,ok='nikke_synced_owned_characters_v1_'+k,lk='nikke_bl_profile_url_'+k,mk='nikkeBlSyncMeta_'+k,lv='nikke_gm_calculator_levels_v1_'+k,unused='nikke_unused_characters_v3_'+k;
+ const url=n=>'https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-'+n));
+ s.setItem(rk,JSON.stringify([{'이름':'라피','스킬1':5,'전투력':999999,'호감도':40,'콘솔_공용':300,'큐브':'old','머리_기업장비':'TETRA',__nikkeSyncedOwned:true},{'이름':'아니스','돌파':3},{'이름':'미식별','돌파':3,__nikkeSyncedOwned:true}]));
+ s.setItem(ok,JSON.stringify(['라피','미식별']));s.setItem(uk,'[]');s.setItem(unused,JSON.stringify(['아니스']));s.setItem(lk,url(123456789));s.setItem(mk,JSON.stringify({areaId:81,oldProfileField:42}));s.setItem(lv,JSON.stringify({account:a,areaId:81,profileId:new URL(url(123456789)).searchParams.get('openid'),synchroLevel:703}));
+ const original=[rk,uk,ok,lk,mk,lv,unused].map(key=>[key,s.getItem(key)]);
+ const source={url:url(987654321),area:81};
+ assert.throws(()=>createOwnershipPlan(s,a,verifiedOwnershipFixture(),source));
+ const approved={...source,replaceConfirmed:true};
+ assert.throws(()=>createOwnershipPlan(s,a,validatePreview(fixture()),approved));
+ const plan=extendPlanWithLevels(s,createOwnershipPlan(s,a,verifiedOwnershipFixture(),approved),approved,null);
+ assert.equal(plan.summary.profile_replaced,true);
+ commitLocalPlan(s,plan);
+ const rows=JSON.parse(s.getItem(rk));assert.equal(rows[0]['스킬1'],10);assert.equal(rows[0]['전투력'],0);assert.equal(rows[0]['호감도'],0);assert.equal(rows[0]['콘솔_공용'],null);assert.equal(rows[0]['큐브'],null);assert.equal(rows[0]['머리_기업장비'],'');assert.equal(rows[2]['돌파'],0);assert.notEqual(rows[2].__nikkeSyncedOwned,true);
+ assert.deepEqual(JSON.parse(s.getItem(ok)),['라피']);assert.equal(s.getItem(lv),null);assert.equal(s.getItem(lk),source.url);assert.equal(JSON.parse(s.getItem(mk)).oldProfileField,undefined);assert.equal(s.getItem(unused),original[6][1]);
+ assert.equal(restoreLocalBackup(s,a),true);for(const [key,value] of original)assert.equal(s.getItem(key),value);
 });
