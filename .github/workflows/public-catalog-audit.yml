@@ -1,0 +1,31 @@
+name: Public character catalog audit
+on: [workflow_dispatch, push]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect only public character catalog records (no account data)
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json();};
+          const roster=await get('https://sg-tools-cdn.blablalink.com/yl-57/hd-03/1bf030193826e243c2e195f951a4be00.json');
+          const rows=Array.isArray(roster)?roster:roster.data;
+          if(!Array.isArray(rows))throw Error('Unexpected roster structure');
+          const targets=rows.filter(r=>Number(r.name_code)>=5188||Number(r.resource_id)===522);
+          const fields=['name_code','resource_id','name','name_ko','name_en','character_name','character_name_ko','character_name_en','id'];
+          console.log('PUBLIC_ROSTER_COUNT',rows.length);
+          console.log('PUBLIC_ROSTER_CODES',JSON.stringify([...new Set(rows.map(r=>String(r.name_code)))].sort()));
+          for(const r of targets)console.log('PUBLIC_ROSTER_TARGET',JSON.stringify(Object.fromEntries(fields.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]]))));
+          for(const id of [...new Set(targets.map(r=>Number(r.resource_id)).filter(v=>Number.isSafeInteger(v)&&v>0))].slice(0,10)){
+            try{const d=await get('https://nikke-api.pages.dev/api/nikkes/'+id+'?fields=id,resourceId,name,rarity,class,burst,corporation,element,weapon');
+            console.log('PUBLIC_CHARACTER_REFERENCE',id,JSON.stringify(d).slice(0,3500));}
+            catch(e){console.log('PUBLIC_CHARACTER_REFERENCE_UNAVAILABLE',id,e.message);}
+          }
+          JS
