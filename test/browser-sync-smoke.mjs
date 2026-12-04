@@ -9,6 +9,10 @@ let browser;
 const profile='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-123456789'));
 const parts=Object.fromEntries(['머리','몸통','장갑','다리'].map(k=>[k,{tier:10,level:5,raw_option_ids:[7000815,0,7000511],overload_preview:[{line:1,id:7000815,status:'decoded',key:'atk',tier:15,percent:14.63,raw_value:1463},{line:2,id:0,status:'empty'},{line:3,id:7000511,status:'decoded',key:'ele',tier:11,percent:23.56,raw_value:2356}]}]));
 const fixture={ok:true,api_version:'0.2.1-public-beta',local_partial_apply_allowed:true,preview_only:true,apply_allowed:false,area_id:81,character_count:2,detail_count:2,roster_complete:false,ownedNames:['라피'],unresolved:[{name_code:'9999'}],updates:[{name:'라피',name_code:'3001',grade:3,core:1,skill1:10,skill2:10,burstSkill:10,parts}],diagnostics:{effect_decoder_revision:'0.1.8-overload-preview',overload_conversion_complete:true,overload_missing_slots:0,overload_unresolved_slots:0,overload_unresolved_ids:[],roster_unique_code_count:2,detail_unique_code_count:2,unknown_roster_codes:['9999'],missing_detail_codes:[],unexpected_detail_codes:[],duplicate_detail_codes:[],overload_decoded_slots:8,overload_empty_slots:16},levels:{area_id:81,status:'available',synchro_level:703,outpost_battle_level:747}};
+const verifiedNewRoster=[
+ ['리타','5011',2,0],['스카이','5188',0,0],['브래디 : 산타 슈톨렌','5189',1,0],['키리 : 블라인드 루돌프','5190',0,0]
+];
+const fullFixture={...fixture,character_count:4,detail_count:4,roster_complete:true,ownedNames:verifiedNewRoster.map(x=>x[0]),unresolved:[],updates:verifiedNewRoster.map(([name,name_code,grade,core])=>({name,name_code,grade,core,skill1:7,skill2:8,burstSkill:9,parts})),diagnostics:{...fixture.diagnostics,roster_unique_code_count:4,detail_unique_code_count:4,unknown_roster_codes:[],overload_decoded_slots:32,overload_empty_slots:16}};
 const prefixes=['nikkeGearManagerV6_account_','nikke_unowned_characters_v1_','nikke_synced_owned_characters_v1_','nikke_unused_characters_v3_','nikke_bl_profile_url_','nikkeBlSyncMeta_','nikke_gm_calculator_levels_v1_','nikke_private_local_backup_v1_'];
 try{
  let ready=false;for(let i=0;i<40;i++){try{if((await fetch(base+'/index.html')).ok){ready=true;break;}}catch{}await delay(250);}
@@ -24,7 +28,7 @@ try{
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    assert.equal(req.method(),'POST');assert.equal(req.postDataJSON().profile_url,expectedProfile);assert.equal(req.postDataJSON().area_id,81);
    requests++;
-   const data=scenario==='private'?{ok:false,error:'private_roster'}:scenario==='incomplete'?{...fixture,detail_count:1}:fixture;
+   const data=scenario==='private'?{ok:false,error:'private_roster'}:scenario==='incomplete'?{...fixture,detail_count:1}:scenario==='full'?fullFixture:fixture;
    return route.fulfill({status:scenario==='private'?403:200,headers,body:JSON.stringify(data)});
   }
   return route.abort();
@@ -115,5 +119,27 @@ try{
  await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
  assert.equal((await snapshot(a))[prefixes[4]],same[prefixes[4]]);
  console.log('Mobile narrow viewport sync and read-only check passed.');
+ // A fully mapped response with all three newly identified characters.
+ await page.setViewportSize({width:1440,height:1000});
+ scenario='full';await open(a);await page.locator('#blCheck').click();await status('보유 4명 / 식별 4명');
+ await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
+ await page.locator('.bl-direct-backdrop').waitFor({state:'hidden'});
+ const full=await snapshot(a),fullRows=await rows(a);
+ for(const [name,,grade,core] of verifiedNewRoster){
+  const row=fullRows.find(r=>r['이름']===name);
+  assert.ok(row&&row.__nikkeSyncedOwned===true,name);
+  assert.equal(row['돌파'],grade);assert.equal(row['코강'],core);assert.equal(row['스킬1'],7);assert.equal(row['스킬2'],8);assert.equal(row['버스트스킬'],9);assert.equal(row['머리_옵1값'],14.63);
+ }
+ assert.deepEqual(new Set(JSON.parse(full[prefixes[2]])),new Set(verifiedNewRoster.map(x=>x[0])));
+ assert.ok(JSON.parse(full[prefixes[1]]).includes('센티'));
+ await nav('wishlist');
+ await page.locator('.wl-company[data-wl-company="미실리스"] .wl-row-select-trigger').waitFor({state:'visible'});
+ await page.locator('.wl-company[data-wl-company="미실리스"] .wl-row-select-trigger').click();
+ const owned=page.locator('[data-wl-status-name="리타"]'),absent=page.locator('[data-wl-status-name="센티"]');
+ await owned.waitFor({state:'visible'});await absent.waitFor({state:'visible'});
+ assert.ok(!((await owned.getAttribute('aria-label'))||'').includes('미보유'));
+ assert.equal(await owned.locator('[aria-label="2돌파"]').count(),1);
+ assert.ok(((await absent.getAttribute('aria-label'))||'').includes('미보유'));
+ console.log('Full new-character mapping and wishlist ownership/breakthrough UI passed.');
  await context.close();
 }finally{await browser?.close();server.kill();}
