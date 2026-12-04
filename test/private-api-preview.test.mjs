@@ -214,3 +214,10 @@ test('all 209 public codes have exactly one corresponding main-page roster entry
  }
  for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프'])assert.equal(p.filter(x=>x.name===name&&x.image).length,1);
 });
+
+test('explicit unequipped slot clears stale manufacturer level and options; contradictory slot rejected',()=>{
+ const snapshot=validatePreview(fixture()),head=snapshot.rows[0].parts[0];head.tier=0;head.level=null;head.corporation=null;head.options=[1,2,3].map(line=>({line,status:'empty'}));
+ const baseline={rows:[{'이름':'라피','머리_티어':10,'머리_레벨':5,'머리_기업장비':'TETRA','머리_옵1':'공증','머리_옵1값':14.63}],unused:[],unowned:[]};
+ const row=stageSandbox(snapshot,baseline).rows[0];assert.equal(row['머리_티어'],0);assert.equal(row['머리_레벨'],0);assert.equal(row['머리_기업장비'],'');assert.equal(row['머리_옵1'],null);assert.equal(row['공증(%)'],43.89);
+ head.level=5;assert.throws(()=>stageSandbox(snapshot,baseline));head.level=0;head.options[0]={line:1,status:'decoded',name:'공증',percent:14.63};assert.throws(()=>stageSandbox(snapshot,baseline));
+});
