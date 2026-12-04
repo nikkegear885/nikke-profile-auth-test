@@ -14,10 +14,16 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           const get=async url=>{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status);return r;};
-          const api=await (await get('https://nikke-private-api.nikke-profile-verify.workers.dev/catalog-version')).json();
-          console.log('Deployed catalog revision:',api.revision,'count:',api.character_count);
-          if(api.ok!==true||api.revision!=='20261204-209'||api.character_count!==209)throw Error('Worker catalog deployment pending or mismatched');
-          const html=await (await get('https://nikkegear885.github.io/nikke-profile-auth-test/?verify=1580')).text();
-          if(!html.includes("EMBEDDED_VERSION='1.580'")||!html.includes('profile-sync-modal-v1580.mjs'))throw Error('Test Pages deployment pending or mismatched');
-          console.log('Deployed test site version: 1.580');
+          let failed=false;
+          try{
+            const api=await (await get('https://nikke-private-api.nikke-profile-verify.workers.dev/catalog-version')).json();
+            console.log('Deployed catalog revision:',api.revision,'count:',api.character_count);
+            if(api.ok!==true||api.revision!=='20261204-209'||api.character_count!==209)throw Error('Worker catalog revision mismatch');
+          }catch(e){failed=true;console.log('WORKER_CHECK_FAILED:',e.message);}
+          try{
+            const html=await (await get('https://nikkegear885.github.io/nikke-profile-auth-test/?verify=1580')).text();
+            if(!html.includes("EMBEDDED_VERSION='1.580'")||!html.includes('profile-sync-modal-v1580.mjs'))throw Error('Test Pages revision mismatch');
+            console.log('PAGES_CHECK_OK: 1.580');
+          }catch(e){failed=true;console.log('PAGES_CHECK_FAILED:',e.message);}
+          if(failed)process.exitCode=1;
           JS
