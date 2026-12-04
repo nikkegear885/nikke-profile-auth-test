@@ -1,0 +1,26 @@
+name: Production-base candidate (no deployment)
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nikkegear885/nikke-
+          ref: eea8260fc6c752bc2caa9466e37027795b63af82
+          path: release-candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test/build-production-candidate.mjs release-candidate
+      - run: node --check release-candidate/syncro-calculator.js && node --check release-candidate/profile-sync-modal-v1578.mjs && node --check release-candidate/account-level-sync-own-v1578.js
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: NIKKE_SMOKE_ROOT=release-candidate node test/browser-sync-smoke.mjs
