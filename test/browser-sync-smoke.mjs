@@ -1,0 +1,83 @@
+// Browser integration against a local checkout with synthetic responses only.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+const base='http://127.0.0.1:8765',worker='https://nikke-private-api.nikke-profile-verify.workers.dev';
+const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+let browser;
+const profile='https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-123456789'));
+const parts=Object.fromEntries(['머리','몸통','장갑','다리'].map(k=>[k,{tier:10,level:5,raw_option_ids:[7000815,0,7000511],overload_preview:[{line:1,id:7000815,status:'decoded',key:'atk',tier:15,percent:14.63,raw_value:1463},{line:2,id:0,status:'empty'},{line:3,id:7000511,status:'decoded',key:'ele',tier:11,percent:23.56,raw_value:2356}]}]));
+const fixture={ok:true,api_version:'0.2.1-public-beta',local_partial_apply_allowed:true,preview_only:true,apply_allowed:false,area_id:81,character_count:2,detail_count:2,roster_complete:false,ownedNames:['라피'],unresolved:[{name_code:'5189'}],updates:[{name:'라피',name_code:'3001',grade:3,core:1,skill1:10,skill2:10,burstSkill:10,parts}],diagnostics:{effect_decoder_revision:'0.1.8-overload-preview',overload_conversion_complete:true,overload_missing_slots:0,overload_unresolved_slots:0,overload_unresolved_ids:[],roster_unique_code_count:2,detail_unique_code_count:2,unknown_roster_codes:['5189'],missing_detail_codes:[],unexpected_detail_codes:[],duplicate_detail_codes:[],overload_decoded_slots:8,overload_empty_slots:16},levels:{area_id:81,status:'available',synchro_level:703,outpost_battle_level:747}};
+const prefixes=['nikkeGearManagerV6_account_','nikke_unowned_characters_v1_','nikke_synced_owned_characters_v1_','nikke_unused_characters_v3_','nikke_bl_profile_url_','nikkeBlSyncMeta_','nikke_gm_calculator_levels_v1_','nikke_private_local_backup_v1_'];
+try{
+ let ready=false;for(let i=0;i<40;i++){try{if((await fetch(base+'/index.html')).ok){ready=true;break;}}catch{}await delay(250);}
+ assert.ok(ready,'local server failed');
+ browser=await chromium.launch({headless:true});
+ const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
+ let scenario='success',requests=0;
+ await context.route('**/*',async route=>{
+  const req=route.request(),url=req.url();
+  if(url.startsWith(base+'/'))return route.continue();
+  if(url===worker+'/public-sync-preview'){
+   const headers={'access-control-allow-origin':base,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type','content-type':'application/json'};
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   assert.equal(req.method(),'POST');assert.equal(req.postDataJSON().profile_url,profile);assert.equal(req.postDataJSON().area_id,81);
+   requests++;
+   const data=scenario==='private'?{ok:false,error:'private_roster'}:scenario==='incomplete'?{...fixture,detail_count:1}:fixture;
+   return route.fulfill({status:scenario==='private'?403:200,headers,body:JSON.stringify(data)});
+  }
+  return route.abort();
+ });
+ const page=await context.newPage();
+ await page.goto(base+'/index.html',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof window.openPrivateSyncModal==='function'&&typeof window.__NIKKE_TEST_SYNC_ACCOUNTS__==='function');
+ const accounts=await page.evaluate(()=>window.__NIKKE_TEST_SYNC_ACCOUNTS__());
+ assert.equal(accounts.names.length,2);
+ const [a,b]=accounts.names;
+ const key=(prefix,account)=>prefix+encodeURIComponent(account);
+ const snapshot=account=>page.evaluate(({prefixes,account})=>Object.fromEntries(prefixes.map(p=>[p,localStorage.getItem(p+encodeURIComponent(account))])),{prefixes,account});
+ const rows=account=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key(prefixes[0],account));
+ const open=async account=>{
+  await page.locator('.blsync-top-btn').click();
+  await page.locator('.bl-direct-account').filter({hasText:account}).click();
+  await page.locator('#blDirectUrl').fill(profile);
+  await page.locator('#blDirectRegionSelect').selectOption('81');
+ };
+ const status=async phrase=>{await page.waitForFunction(s=>document.getElementById('blDirectStatus')?.textContent.includes(s),phrase,{timeout:15000});};
+ const close=()=>page.locator('#blDirectDismiss').click();
+ const first=await snapshot(a);
+ await open(a);await page.locator('#blCheck').click();await status('조회 확인 완료');
+ assert.deepEqual(await snapshot(a),first,'read-only check changed account storage');
+ scenario='private';await page.locator('#blStart').click();await status('비공개');
+ assert.deepEqual(await snapshot(a),first,'private response changed account storage');
+ scenario='incomplete';await page.locator('#blStart').click();await status('캐릭터 조회 결과 불완전');
+ assert.deepEqual(await snapshot(a),first,'incomplete response changed account storage');
+ scenario='success';await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
+ const applied=await snapshot(a),r=(await rows(a)).find(row=>row['이름']==='라피');
+ assert.equal(r.__nikkeSyncedOwned,true);assert.equal(r['스킬1'],10);assert.equal(r['머리_옵1값'],14.63);
+ assert.ok(JSON.parse(applied[prefixes[1]]).includes('아니스'));assert.equal(JSON.parse(applied[prefixes[6]]).synchroLevel,703);
+ assert.ok(applied[prefixes[7]]);
+ await close();
+ await page.locator('[data-view="skillStatus"]').first().click();
+ await page.waitForFunction(()=>document.querySelector('#skillStatusBody')?.textContent.includes('라피'));
+ await page.locator('[data-view="syncro"]').first().click();
+ const frame=page.frameLocator('#syncroIframe');
+ await frame.locator('input[data-key="current"]').waitFor({state:'visible'});
+ await page.waitForFunction(()=>document.querySelector('#syncroIframe')?.contentDocument?.querySelector('input[data-key="current"]')?.value==='703');
+ assert.equal(await frame.locator('input[data-key="outpost"]').inputValue(),'747');
+ await page.locator('[data-view="characters"]').first().click();
+ // Account2 must have no stored rows before the first synchronization.
+ await page.evaluate(k=>localStorage.removeItem(k),key(prefixes[0],b));
+ const second=await snapshot(b);assert.equal(second[prefixes[0]],null);
+ await open(b);await page.locator('#blStart').click();await status('장비·스킬 동기화 완료');
+ assert.equal((await rows(b)).find(row=>row['이름']==='라피').__nikkeSyncedOwned,true);
+ assert.deepEqual(await snapshot(a),applied,'secondary sync modified first account');
+ await page.locator('.bl-direct-note details summary').click();
+ page.once('dialog',d=>d.accept());
+ await page.locator('#blRestore').click();await status('마지막 반영 복구 완료');
+ const restored=await snapshot(b);
+ for(const p of prefixes.slice(0,7))assert.equal(restored[p],second[p],p);
+ assert.ok(requests>=5);console.log('Browser integration passed: read-only, privacy, incomplete response, actual sync, skill view, calculator, secondary account, rollback.');
+ await context.close();
+}finally{await browser?.close();server.kill();}
