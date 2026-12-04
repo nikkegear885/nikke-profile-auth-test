@@ -16,25 +16,42 @@ const begin=test.indexOf('window.__NIKKE_TEST_SYNC_ACCOUNTS__='),end=test.indexO
 if(begin<0||end<=begin)throw Error('Missing tested sync hooks');
 const hooks=test.slice(begin,end).trim();
 let index=original;
-index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.579'");
+index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.581'");
 index=once(index,'onclick="openBlablalinkSyncGuide()"','onclick="window.openPrivateSyncModal()"');
-index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1578.mjs"></script>');
+index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1580.mjs"></script>');
 index=once(index,'function openExcludeCharacterModal(){',hooks+'\n\nfunction openExcludeCharacterModal(){');
-index=once(index,'syncro-calculator.html?v=1546','syncro-calculator.html?v=1579');
+index=once(index,'syncro-calculator.html?v=1546','syncro-calculator.html?v=1581');
+const newRows=test.slice(test.indexOf('const NIKKE_NEW_ROSTER_META=['),test.indexOf("  {이름:'마리안 : 퀸'",test.indexOf('const NIKKE_NEW_ROSTER_META=['))).split('\n').slice(1).join('\n');
+if(!newRows.includes('브래디 : 산타 슈톨렌')||!newRows.includes('스카이')||!newRows.includes('키리 : 블라인드 루돌프'))throw Error('New roster metadata missing');
+index=once(index,'const NIKKE_NEW_ROSTER_META=[','const NIKKE_NEW_ROSTER_META=[\n'+newRows.trimEnd()+'\n');
+index=index.replace(/nikke-pedia-master\.json\?v=\d+/g,'nikke-pedia-master.json?v=1581');
+// Preserve production-specific scripts, only refresh the public catalog cache key.
+for(const [p,old] of [['pedia.js','1058'],['skill-status.js','1.16']]){
+ const originalScript=read(dest,p);
+ write(p,originalScript.replace(/nikke-pedia-master\.json\?v=\d+/g,'nikke-pedia-master.json?v=1581'));
+}
+const oldPedia=JSON.parse(read(dest,'assets/nikke-pedia-master.json')),newPedia=JSON.parse(read(source,'assets/nikke-pedia-master.json'));
+for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프']){
+ const row=newPedia.find(x=>x.name===name);if(!row)throw Error('Missing pedia row '+name);
+ if(!oldPedia.some(x=>x.name===name))oldPedia.push(row);
+}
+write('assets/nikke-pedia-master.json',JSON.stringify(oldPedia,null,2)+'\n');
+
 for(const s of ['wishlist.js?v=3.24','pedia.js?v=1058','skill-status.js?v=1.16','overload-tools.js?v=1.562'])if(!index.includes(s))throw Error('Production module changed: '+s);
+index=once(index,'pedia.js?v=1058','pedia.js?v=1581');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');
 const files=['private-api-preview-validator.mjs','private-api-connection.mjs','private-api-local-apply.mjs','private-api-sandbox.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs'];
 for(const p of files){if(existsSync(join(dest,p)))throw Error('Unexpected existing file '+p);copyFileSync(join(source,p),join(dest,p));}
-let modal=read(source,'profile-sync-modal-v1578.mjs');
+let modal=read(source,'profile-sync-modal-v1580.mjs');
 // Public production UI keeps rollback, but does not advertise administrator-only tools.
 modal=once(modal,'<p><a class="bl-direct-admin" href="https://nikke-private-api.nikke-profile-verify.workers.dev/public-service-admin" target="_blank" rel="noopener noreferrer">관리자 공개·비공개 검증</a></p><p><a class="bl-direct-admin" href="./profile-sync-v1569.html" target="_blank" rel="noopener noreferrer">상세 조회 및 관리자 전용 화면</a></p>','');
-write('profile-sync-modal-v1578.mjs',modal);
+write('profile-sync-modal-v1580.mjs',modal);
 write('account-level-sync-own-v1578.js',read(source,'account-level-sync.js'));
 const calc=read(dest,'syncro-calculator.js'),testCalc=read(source,'syncro-calculator.js'),marker='  function validImportedLevel(';
 const pi=calc.indexOf(marker),ti=testCalc.indexOf(marker);
 if(pi<0||ti<0)throw Error('Calculator bridge marker not found');
 // Keep all production calculation formulas and storage keys; replace only message handling tail.
 write('syncro-calculator.js',calc.slice(0,pi)+testCalc.slice(ti));
-write('syncro-calculator.html',once(read(dest,'syncro-calculator.html'),'syncro-calculator.js?v=1546','syncro-calculator.js?v=1579'));
+write('syncro-calculator.html',once(read(dest,'syncro-calculator.html'),'syncro-calculator.js?v=1546','syncro-calculator.js?v=1581'));
 write('index.html',index);
 console.log('Candidate built on pinned production commit; existing wishlist/pedia/skills/overload assets and calculator formulas retained.');
 console.log(execFileSync('git',['-C',dest,'status','--short'],{encoding:'utf8'}));
