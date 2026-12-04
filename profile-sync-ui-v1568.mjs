@@ -106,6 +106,16 @@ $('publicConnect').addEventListener('click',async()=>{
   const parsed=validatePreview(payload);if(chosen&&Number(chosen)!==parsed.area)throw Error('요청 서버와 응답 서버가 일치하지 않습니다.');
   publicSource={url,area:parsed.area};
   showPreview(parsed,true);$('publicStatus').textContent='공개 프로필 조회 완료 · 계정 반영 전 검증 통과';
+  if(payload.access_mode==='owner_public_pilot'){
+   const probe=payload.public_visibility_probe;
+   $('publicStatus').textContent+='\n관리자 공개 프로필 시험 조회 성공 · 다른 계정 자동 인증은 아직 검증 중';
+   if(probe&&Array.isArray(probe.flags)&&Array.isArray(probe.schema)){
+    const d=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+    summary.textContent='공개 여부 진단 정보 (개발용)';pre.style.whiteSpace='pre-wrap';pre.textContent=JSON.stringify({flags:probe.flags,schema:probe.schema},null,2);
+    d.append(summary,pre);$('publicStatus').append(d);
+   }
+  }
+
  }catch(e){$('publicStatus').textContent=e.name==='AbortError'?'조회 시간 초과. 기존 데이터 유지.':String(e.message||'조회 실패');}
  finally{clearTimeout(timer);publicBusy=false;$('publicConnect').disabled=false;$('connect').disabled=false;$('profileURL').disabled=false;$('publicArea').disabled=false;}
 });
