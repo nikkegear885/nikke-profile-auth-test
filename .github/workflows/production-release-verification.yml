@@ -1,0 +1,88 @@
+name: Production v1.587 post-release verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/production-release-verification.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 18ce7b3b03fe9f89bdc29cfa0de917636371d9df
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nikkegear885/nikke-
+          ref: a7fcc3d4d69844b9818d2f1b545ee45a59f125eb
+          path: production-release
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nikkegear885/nikke-
+          ref: eea8260fc6c752bc2caa9466e37027795b63af82
+          path: candidate-reference
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare deployed commit to the exact tested candidate
+        run: |
+          node test/build-production-candidate.mjs candidate-reference
+          git -C candidate-reference status --porcelain
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const paths=['account-level-sync-own-v1578.js','assets/nikke-pedia-master.json','index.html','pedia.js','private-api-connection.mjs','private-api-local-apply.mjs','private-api-ownership-catalog-v1572.mjs','private-api-ownership-v1572.mjs','private-api-preview-validator.mjs','private-api-sandbox.mjs','profile-sync-modal-v1582.mjs','skill-status.js','syncro-calculator.html','syncro-calculator.js','wishlist.js'];
+          const changed=execFileSync('git',['-C','production-release','diff','--name-only','eea8260fc6c752bc2caa9466e37027795b63af82','HEAD'],{encoding:'utf8'}).trim().split('\n').sort();
+          assert.deepEqual(changed,paths.slice().sort());
+          for(const path of paths)assert.deepEqual(readFileSync('production-release/'+path),readFileSync('candidate-reference/'+path),path);
+          console.log('EXACT_CANDIDATE_MATCH: 15 files');
+          JS
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: NIKKE_SMOKE_ROOT=production-release node test/browser-sync-smoke.mjs
+  live-static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nikkegear885/nikke-
+          ref: a7fcc3d4d69844b9818d2f1b545ee45a59f125eb
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify public Pages assets and catalog without account requests
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const sha=b=>createHash('sha256').update(b).digest('hex');
+          const paths=['index.html','profile-sync-modal-v1582.mjs','account-level-sync-own-v1578.js','private-api-local-apply.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs','private-api-preview-validator.mjs','private-api-sandbox.mjs','private-api-connection.mjs','wishlist.js','pedia.js','skill-status.js','assets/nikke-pedia-master.json','syncro-calculator.html','syncro-calculator.js'];
+          const origin='https://nikkegear885.github.io/nikke-/';
+          let ok=false;
+          for(let n=0;n<6;n++){
+            try{
+              const r=await fetch(origin+'index.html?release=1587-'+n,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+              if(r.ok&&sha(Buffer.from(await r.arrayBuffer()))===sha(readFileSync('index.html'))){ok=true;break;}
+            }catch{}
+            if(n<5)await delay(12000);
+          }
+          if(!ok)throw Error('Production Pages index is not yet the approved commit');
+          for(const p of paths){
+            const r=await fetch(origin+p+'?release=1587',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+            if(!r.ok||sha(Buffer.from(await r.arrayBuffer()))!==sha(readFileSync(p)))throw Error('Live file mismatch: '+p);
+            console.log('LIVE_MATCH',p);
+          }
+          const api=await fetch('https://nikke-private-api.nikke-profile-verify.workers.dev/catalog-version',{signal:AbortSignal.timeout(10000)});
+          const b=await api.json();if(!api.ok||b.ok!==true||b.character_count!==209||b.revision!=='20261204-209')throw Error('API catalog mismatch');
+          console.log('LIVE_RELEASE_OK: v1.587, 15 files, catalog 209');
+          JS
