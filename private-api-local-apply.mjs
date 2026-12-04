@@ -104,7 +104,7 @@ export function extendPlanWithLevels(storage,plan,source,rawLevels){
  let prev=null,meta={};
  try{prev=JSON.parse(oldLevel||'null');}catch{}
  try{const m=JSON.parse(oldMeta||'null');if(m&&typeof m==='object'&&!Array.isArray(m))meta=m;}catch{}
- const sameProfile=prev?.account===plan.account&&Number(prev.areaId)===source.area&&prev.profileId===id;
+ const sameProfile=!plan.summary.profile_replaced&&prev?.account===plan.account&&Number(prev.areaId)===source.area&&prev.profileId===id;
  const now=new Date().toISOString();
  const nextMeta={...(plan.summary.profile_replaced?{}:meta),at:now,account:plan.account,areaId:source.area,matched:plan.summary.updated,changed:plan.summary.changed,workerVersion:'own-public-api',partialIdentification:!plan.summary.ownership_complete_applied,unresolvedCharacterCount:plan.summary.unresolved?.length||0};
  let nextLevel=plan.summary.profile_replaced?null:oldLevel;
