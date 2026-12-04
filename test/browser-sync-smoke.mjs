@@ -141,5 +141,25 @@ try{
  assert.equal(await owned.locator('[aria-label="2돌파"]').count(),1);
  assert.ok(((await absent.getAttribute('aria-label'))||'').includes('미보유'));
  console.log('Full new-character mapping and wishlist ownership/breakthrough UI passed.');
+ // December recruitment eligibility and encyclopedia rarity must not depend on skill cache age.
+ await page.locator('[data-wl-picker-close]').click();
+ for(const [company,include,exclude] of [
+  ['엘리시온',['스카이'],['키리 : 블라인드 루돌프']],
+  ['테트라',[],['브래디 : 산타 슈톨렌']],
+  ['필그림',['마리안 : 퀸','홍련 : 신살'],['라푼젤 : 생츄어리']]
+ ]){
+  await page.locator('.wl-company[data-wl-company="'+company+'"] .wl-slot').first().click();
+  await page.locator('[data-wl-picker-grid] .wl-picker-item').first().waitFor({state:'visible'});
+  for(const name of include)assert.equal(await page.locator('[data-wl-status-name="'+name+'"]').count(),1,name+' should be eligible');
+  for(const name of exclude)assert.equal(await page.locator('[data-wl-status-name="'+name+'"]').count(),0,name+' should be excluded');
+  await page.locator('[data-wl-picker-close]').click();
+ }
+ await nav('pedia');
+ await page.locator('[data-pedia-name="스카이"]').waitFor({state:'visible'});
+ await page.locator('#pediaFilterRarity').selectOption('SSR');
+ for(const name of ['스카이','브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프','마리안 : 퀸','홍련 : 신살','라푼젤 : 생츄어리'])assert.equal(await page.locator('[data-pedia-name="'+name+'"]').count(),1,name+' SSR filter');
+ for(const name of ['브래디 : 산타 슈톨렌','키리 : 블라인드 루돌프'])assert.equal(await page.locator('[data-pedia-name="'+name+'"] .pedia-limited-badge').count(),1);
+ assert.equal(await page.locator('[data-pedia-name="라푼젤 : 생츄어리"] .pedia-distribution-badge').count(),1);
+ console.log('Verified December recruitment eligibility and encyclopedia SSR/limited/distribution labels.');
  await context.close();
 }finally{await browser?.close();server.kill();}
