@@ -1,0 +1,40 @@
+// Build a production-base candidate ONLY in a separate local checkout.
+// Does not push, deploy, or write to any live site.
+import {readFileSync,writeFileSync,copyFileSync,existsSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+const source=resolve(process.cwd()),dest=resolve(process.argv[2]||'release-candidate');
+if(dest===source||!existsSync(join(dest,'.git')))throw Error('Separate production checkout required');
+const base='eea8260fc6c752bc2caa9466e37027795b63af82';
+const head=execFileSync('git',['-C',dest,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(head!==base)throw Error('Production baseline has changed; re-review required');
+if(execFileSync('git',['-C',dest,'status','--porcelain'],{encoding:'utf8'}).trim())throw Error('Candidate checkout must be clean');
+const read=(root,p)=>readFileSync(join(root,p),'utf8'),write=(p,s)=>writeFileSync(join(dest,p),s);
+function once(s,a,b){if(s.split(a).length!==2)throw Error('Expected exactly one marker: '+a);return s.replace(a,b);}
+const test=read(source,'index.html'),original=read(dest,'index.html');
+const begin=test.indexOf('window.__NIKKE_TEST_SYNC_ACCOUNTS__='),end=test.indexOf('function openExcludeCharacterModal',begin);
+if(begin<0||end<=begin)throw Error('Missing tested sync hooks');
+const hooks=test.slice(begin,end).trim();
+let index=original;
+index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.579'");
+index=once(index,'onclick="openBlablalinkSyncGuide()"','onclick="window.openPrivateSyncModal()"');
+index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1578.mjs"></script>');
+index=once(index,'function openExcludeCharacterModal(){',hooks+'\n\nfunction openExcludeCharacterModal(){');
+index=once(index,'syncro-calculator.html?v=1546','syncro-calculator.html?v=1579');
+for(const s of ['wishlist.js?v=3.24','pedia.js?v=1058','skill-status.js?v=1.16','overload-tools.js?v=1.562'])if(!index.includes(s))throw Error('Production module changed: '+s);
+const files=['private-api-preview-validator.mjs','private-api-connection.mjs','private-api-local-apply.mjs','private-api-sandbox.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs'];
+for(const p of files){if(existsSync(join(dest,p)))throw Error('Unexpected existing file '+p);copyFileSync(join(source,p),join(dest,p));}
+let modal=read(source,'profile-sync-modal-v1578.mjs');
+// Public production UI keeps rollback, but does not advertise administrator-only tools.
+modal=once(modal,'<p><a class="bl-direct-admin" href="https://nikke-private-api.nikke-profile-verify.workers.dev/public-service-admin" target="_blank" rel="noopener noreferrer">관리자 공개·비공개 검증</a></p><p><a class="bl-direct-admin" href="./profile-sync-v1569.html" target="_blank" rel="noopener noreferrer">상세 조회 및 관리자 전용 화면</a></p>','');
+write('profile-sync-modal-v1578.mjs',modal);
+write('account-level-sync-own-v1578.js',read(source,'account-level-sync.js'));
+const calc=read(dest,'syncro-calculator.js'),testCalc=read(source,'syncro-calculator.js'),marker='  function validImportedLevel(';
+const pi=calc.indexOf(marker),ti=testCalc.indexOf(marker);
+if(pi<0||ti<0)throw Error('Calculator bridge marker not found');
+// Keep all production calculation formulas and storage keys; replace only message handling tail.
+write('syncro-calculator.js',calc.slice(0,pi)+testCalc.slice(ti));
+write('syncro-calculator.html',once(read(dest,'syncro-calculator.html'),'syncro-calculator.js?v=1546','syncro-calculator.js?v=1579'));
+write('index.html',index);
+console.log('Candidate built on pinned production commit; existing wishlist/pedia/skills/overload assets and calculator formulas retained.');
+console.log(execFileSync('git',['-C',dest,'status','--short'],{encoding:'utf8'}));
