@@ -133,8 +133,8 @@ try{
  assert.deepEqual(new Set(JSON.parse(full[prefixes[2]])),new Set(verifiedNewRoster.map(x=>x[0])));
  assert.ok(JSON.parse(full[prefixes[1]]).includes('센티'));
  await nav('wishlist');
- await page.locator('.wl-company[data-wl-company="미실리스"] .wl-row-select-trigger').waitFor({state:'visible'});
- await page.locator('.wl-company[data-wl-company="미실리스"] .wl-row-select-trigger').click();
+ await page.locator('.wl-company[data-wl-company="미실리스"] .wl-slot').first().waitFor({state:'visible'});
+ await page.locator('.wl-company[data-wl-company="미실리스"] .wl-slot').first().click();
  const owned=page.locator('[data-wl-status-name="리타"]'),absent=page.locator('[data-wl-status-name="센티"]');
  await owned.waitFor({state:'visible'});await absent.waitFor({state:'visible'});
  assert.ok(!((await owned.getAttribute('aria-label'))||'').includes('미보유'));
