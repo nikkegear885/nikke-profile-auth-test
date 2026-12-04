@@ -135,3 +135,44 @@ test('fresh account baseline is read-only and limited to secondary ordinary acco
  const start=main.indexOf('window.__NIKKE_TEST_FRESH_SYNC_ROWS__=account=>{'),end=main.indexOf('window.__NIKKE_TEST_SYNC_REFRESH__=',start);
  assert.ok(start>=0&&end>start);const fn=main.slice(start,end);assert.ok(fn.includes('account===ACCOUNTS[0]'));assert.ok(fn.includes('return createFreshAccountData()'));assert.ok(!fn.includes('setItem('));assert.ok(modal.includes('window.__NIKKE_TEST_FRESH_SYNC_ROWS__?.(account)'));
 });
+
+import vm from 'node:vm';
+function calculatorBridgeFixture(){
+ const full=readFileSync(new URL('../syncro-calculator.js',import.meta.url),'utf8');
+ const start=full.indexOf('  function validImportedLevel('),end=full.lastIndexOf('  render();');
+ assert.ok(start>=0&&end>start);
+ const storage=fakeStorage(),parent={},state={current:703,outpost:747,goal:900,ownedUnits:[7,8,9]},inputs={current:{value:'703'},outpost:{value:'747'}};
+ const note={textContent:''},window={addEventListener(type,fn){this.handler=fn;}};
+ const active='nikke_active_account_v1',scope='scope';
+ storage.setItem(active,'계정1');storage.setItem(scope,JSON.stringify({account:'계정1',areaId:81,profileId:'a'}));
+ const context={state,defaults:()=>({current:200,outpost:100}),localStorage:storage,accountLevelScopeKey:scope,storageKey:'calc',window,parent,location:{origin:'https://example.test'},render(){inputs.current.value=String(state.current);inputs.outpost.value=String(state.outpost);},update(){},el:()=>note,root:{querySelector:s=>s.includes('"current"')?inputs.current:inputs.outpost}};
+ vm.runInNewContext(full.slice(start,end),context);
+ return {state,storage,inputs,note,active,scope,send(data,origin='https://example.test',source=parent){window.handler({origin,source,data});}};
+}
+test('calculator account switch with partial levels resets only missing foreign level, keeps goal/resources',()=>{
+ const f=calculatorBridgeFixture();f.storage.setItem(f.active,'계정2');
+ f.send({type:'nikke-gm-calculator-levels',account:'계정2',baseline:{account:'계정2',areaId:83,profileId:'b',synchroLevel:450,outpostLevel:null}});
+ assert.equal(f.state.current,450);assert.equal(f.state.outpost,100);assert.equal(f.state.goal,900);assert.deepEqual(f.state.ownedUnits,[7,8,9]);
+ f.state.outpost=410;
+ f.send({type:'nikke-gm-calculator-levels',account:'계정2',baseline:{account:'계정2',areaId:83,profileId:'b',synchroLevel:451,outpostLevel:null}});
+ assert.equal(f.state.current,451);assert.equal(f.state.outpost,410);
+});
+test('calculator ignores stale account response, foreign origin and foreign window',()=>{
+ const f=calculatorBridgeFixture();f.storage.setItem(f.active,'계정2');
+ const old={type:'nikke-gm-my-synchro',account:'계정1',synchroLevel:999,outpostLevel:799};
+ f.send(old);f.send({...old,account:'계정2'},'https://other.test');f.send({...old,account:'계정2'},'https://example.test',{});
+ assert.equal(f.state.current,703);assert.equal(f.state.outpost,747);
+ f.send({type:'nikke-gm-my-synchro',account:'계정2',areaId:83,profileId:'b',outpostLevel:400});
+ assert.equal(f.state.current,200);assert.equal(f.state.outpost,400);assert.equal(f.inputs.current.value,'200');assert.equal(f.inputs.outpost.value,'400');assert.equal(f.state.goal,900);
+});
+test('calculator clears imported levels after profile unlink or rollback to absent baseline, preserves other settings',()=>{
+ const f=calculatorBridgeFixture();f.send({type:'nikke-gm-calculator-levels',account:'계정1',baseline:null});
+ assert.equal(f.state.current,200);assert.equal(f.state.outpost,100);assert.equal(f.state.goal,900);assert.deepEqual(f.state.ownedUnits,[7,8,9]);
+ f.state.current=222;f.send({type:'nikke-gm-calculator-levels',account:'계정1',baseline:null});assert.equal(f.state.current,222);
+});
+test('own API refresh triggers active skill and wishlist views and uses new calculator cache versions',()=>{
+ const main=readFileSync(new URL('../index.html',import.meta.url),'utf8'),calc=readFileSync(new URL('../syncro-calculator.html',import.meta.url),'utf8');
+ const start=main.indexOf('window.__NIKKE_TEST_SYNC_REFRESH__=account=>{'),end=main.indexOf('function openExcludeCharacterModal',start);
+ assert.ok(start>=0&&end>start);const code=main.slice(start,end);
+ assert.ok(code.includes('if(account!==activeAccount)return;'));assert.ok(code.includes('window.__NIKKE_GM_REFRESH_SKILL_STATUS__?.(account)'));assert.ok(code.includes('window.renderWishlist()'));assert.ok(main.includes('syncro-calculator.html?v=1575'));assert.ok(calc.includes('syncro-calculator.js?v=1575'));
+});
