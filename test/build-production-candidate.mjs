@@ -16,9 +16,9 @@ const begin=test.indexOf('window.__NIKKE_TEST_SYNC_ACCOUNTS__='),end=test.indexO
 if(begin<0||end<=begin)throw Error('Missing tested sync hooks');
 const hooks=test.slice(begin,end).trim();
 let index=original;
-index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.581'");
+index=once(index,"EMBEDDED_VERSION='1.564'","EMBEDDED_VERSION='1.583'");
 index=once(index,'onclick="openBlablalinkSyncGuide()"','onclick="window.openPrivateSyncModal()"');
-index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1580.mjs"></script>');
+index=once(index,'<script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script>','<script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1582.mjs"></script>');
 index=once(index,'function openExcludeCharacterModal(){',hooks+'\n\nfunction openExcludeCharacterModal(){');
 index=once(index,'syncro-calculator.html?v=1546','syncro-calculator.html?v=1581');
 const newRows=test.slice(test.indexOf('const NIKKE_NEW_ROSTER_META=['),test.indexOf("  {이름:'마리안 : 퀸'",test.indexOf('const NIKKE_NEW_ROSTER_META=['))).split('\n').slice(1).join('\n');
@@ -41,10 +41,10 @@ for(const s of ['wishlist.js?v=3.24','pedia.js?v=1058','skill-status.js?v=1.16',
 index=once(index,'pedia.js?v=1058','pedia.js?v=1581');index=once(index,'skill-status.js?v=1.16','skill-status.js?v=1581');
 const files=['private-api-preview-validator.mjs','private-api-connection.mjs','private-api-local-apply.mjs','private-api-sandbox.mjs','private-api-ownership-v1572.mjs','private-api-ownership-catalog-v1572.mjs'];
 for(const p of files){if(existsSync(join(dest,p)))throw Error('Unexpected existing file '+p);copyFileSync(join(source,p),join(dest,p));}
-let modal=read(source,'profile-sync-modal-v1580.mjs');
+let modal=read(source,'profile-sync-modal-v1582.mjs');
 // Public production UI keeps rollback, but does not advertise administrator-only tools.
 modal=once(modal,'<p><a class="bl-direct-admin" href="https://nikke-private-api.nikke-profile-verify.workers.dev/public-service-admin" target="_blank" rel="noopener noreferrer">관리자 공개·비공개 검증</a></p><p><a class="bl-direct-admin" href="./profile-sync-v1569.html" target="_blank" rel="noopener noreferrer">상세 조회 및 관리자 전용 화면</a></p>','');
-write('profile-sync-modal-v1580.mjs',modal);
+write('profile-sync-modal-v1582.mjs',modal);
 write('account-level-sync-own-v1578.js',read(source,'account-level-sync.js'));
 const calc=read(dest,'syncro-calculator.js'),testCalc=read(source,'syncro-calculator.js'),marker='  function validImportedLevel(';
 const pi=calc.indexOf(marker),ti=testCalc.indexOf(marker);
