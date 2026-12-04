@@ -10,4 +10,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check account-level-sync.js && node --check private-api-preview-ui.mjs && node --test test/private-api-preview.test.mjs
+      - run: node --check account-level-sync.js && node --check profile-sync-ui-v1567.mjs && node --test test/private-api-preview.test.mjs

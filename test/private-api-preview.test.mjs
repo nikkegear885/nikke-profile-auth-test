@@ -59,9 +59,9 @@ import {readFileSync} from 'node:fs';
 test('test-site uses only the private sync path; legacy network paths are disabled',()=>{
  const main=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const levels=readFileSync(new URL('../account-level-sync.js',import.meta.url),'utf8');
- const page=readFileSync(new URL('../private-api-preview.html',import.meta.url),'utf8');
- const ui=readFileSync(new URL('../private-api-preview-ui.mjs',import.meta.url),'utf8');
- assert.ok(main.includes("location.href='./private-api-preview.html'"));
+ const page=readFileSync(new URL('../profile-sync-v1567.html',import.meta.url),'utf8');
+ const ui=readFileSync(new URL('../profile-sync-ui-v1567.mjs',import.meta.url),'utf8');
+ assert.ok(main.includes("location.href='./profile-sync-v1567.html'"));
  for(const marker of ['src="scriptless-sync.js','src="profile-import-button.js','id="blsyncModal"','function startBlablalinkSync','__NIKKE_GM_APPLY_SYNC__','NIKKE_GM_BL_TEST_SYNC_RESULT'])assert.ok(!main.includes(marker),marker);
  assert.ok(!levels.includes('fetch('));assert.ok(!levels.includes('__NIKKE_GM_SYNC_LEVELS__'));
  for(const marker of ['id="file"','id="sandbox"','id="saveSandbox"'])assert.ok(!page.includes(marker),marker);
@@ -75,4 +75,10 @@ test('public sync supports explicit non-JP region and refuses different linked p
  assert.throws(()=>createLocalPlan(s,a,snap));const p=createLocalPlan(s,a,snap,{url,area:83});assert.equal(p.summary.updated,1);
  s.setItem(lk,'https://www.blablalink.com/user?openid='+encodeURIComponent(btoa('29080-999999999')));assert.throws(()=>createLocalPlan(s,a,snap,{url,area:83}));assert.throws(()=>commitLocalPlan(s,p));
  s.setItem(lk,url);s.setItem(mk,JSON.stringify({areaId:81}));assert.throws(()=>createLocalPlan(s,a,snap,{url,area:83}));
+});
+
+test('new versioned public sync page is default; old path redirects',()=>{
+ const old=readFileSync(new URL('../private-api-preview.html',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../profile-sync-v1567.html',import.meta.url),'utf8');
+ assert.ok(old.includes('profile-sync-v1567.html'));assert.ok(page.includes('id="profileURL"'));assert.ok(page.includes('id="publicConnect"'));assert.ok(page.includes('profile-sync-ui-v1567.mjs'));assert.ok(page.indexOf('id="publicConnect"')<page.indexOf('id="connect"'));
 });
