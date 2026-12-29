@@ -124,7 +124,7 @@ const mountPowerPreview = (() => {
     });
     body.oninput = event => {
       const target = event.target;
-      if (target === cube) {
+      if (cube && target === cube) {
         find('[data-preview="cube"]').value = cube.value;
         cubeOverride = false;
       }
@@ -168,9 +168,10 @@ const mountPowerPreview = (() => {
   };
 })();
 
-function openPowerCalculator() {
-  closeSidebar();
-  closeDrawer();
+function renderPowerCalculator() {
+  const details = document.getElementById('powerDetails');
+  const account = activeAccount;
+  let selected;
   const picker = document.getElementById('powerPicker');
   const search = picker.querySelector('input');
   const list = picker.querySelector('div');
@@ -180,24 +181,38 @@ function openPowerCalculator() {
   function filter() {
     const query = normalize(search.value);
     const rows = characters.filter(row => normalize(row.이름).includes(query));
-    list.innerHTML = rows.map(row => `<button type="button" data-index="${row.index}">
+    list.innerHTML = rows.map(row => `<button type="button" data-index="${row.index}" aria-pressed="${selected===row.index}">
       ${esc(row.이름)}<span>${esc(row.기업)} · ${esc(row.클래스)}</span></button>`).join('') || '<p>검색 결과가 없습니다.</p>';
     list.scrollTop = 0;
+  }
+  function select(index) {
+    const row = data[index];
+    selected = index;
+    list.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.index) === index));
+    });
+    const keys = ['호감도','돌파','코강','스킬1','스킬2','버스트스킬'];
+    details.innerHTML = `
+      <header><h3>${esc(row.이름)}</h3><span>${esc(row.기업)} · ${esc(row.클래스)} · ${esc(row.무기)}</span></header>
+      <div class="power-form">
+        <div class="edit-grid">${keys.map(key => field(key,key,row[key])).join('')}</div>
+        <div class="power-parts">${gearParts.map(part => pieceHTML(part,row)).join('')}</div>
+      </div>`;
+    const form = details.querySelector('.power-form');
+    mountPowerPreview(form, row, () => account === activeAccount && data[index] === row && selected === index);
+    form.querySelector('.power-note').textContent = '이 화면에서 변경한 값은 계정에 저장되지 않습니다.';
   }
   search.value = '';
   search.oninput = filter;
   list.onclick = event => {
     const button = event.target.closest('[data-index]');
-    if (!button) return;
-    picker.close();
-    openDrawer(Number(button.dataset.index), true);
+    if (button && Number(button.dataset.index) !== selected) select(Number(button.dataset.index));
   };
   filter();
-  picker.onclose = () => {
-    if (picker.open) return;
-    list.replaceChildren();
-    list.onclick = search.oninput = null;
-  };
-  picker.showModal();
-  search.focus();
+  if (characters.length) {
+    const first = data.findIndex(row => num(row.전투력) > 0);
+    select(first < 0 ? characters[0].index : first);
+  } else {
+    details.textContent = '계정에 등록된 니케가 없습니다.';
+  }
 }
